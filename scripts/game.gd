@@ -1,0 +1,209 @@
+extends Node
+## Autoload "Game": persistent progression (elephant level/XP, currency, unlocked objectives),
+## settings (audio, fullscreen, touch), and scene transitions with fade.
+
+signal progression_changed
+signal settings_changed
+signal touch_mode_changed(enabled: bool)
+
+const MENU_SCENE := "res://scenes/menu.tscn"
+const GAME_SCENE := "res://scenes/ship_game.tscn"
+const SAVE_PATH := "user://elephant_gauntlet.cfg"
+
+const Objectives := preload("res://scripts/objectives.gd")
+
+## Persistent progression (XP is kept even on defeat).
+var elephant_level: int = 1
+var elephant_xp: int = 0
+var currency: int = 0
+var unlocked_objective: int = 0  # 0-based index (0..9)
+var current_objective: int = 0
+
+## Settings
+var master_volume: float = 0.8
+var sfx_volume: float = 0.8
+var fullscreen: bool = false
+var touch_override: int = -1  # -1 = auto, 0 = off, 1 = on
+
+## Runtime flags
+var saving_enabled: bool = true
+var is_touch_device: bool = false
+
+var _fade: ColorRect
+var _switching: bool = false
+var _queued_scene: Array = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	is_touch_device = DisplayServer.is_touchscreen_available() \
+		or OS.has_feature("mobile") \
+		or OS.has_feature("web_android") \
+		or OS.has_feature("web_ios")
+	_load()
+	_apply_settings()
+
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(0.02, 0.05, 0.09, 0.0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_fade)
+
+
+func _input(event: InputEvent) -> void:
+	if touch_override == -1 and not is_touch_device and event is InputEventScreenTouch and event.pressed:
+		is_touch_device = true
+		touch_mode_changed.emit(true)
+
+
+func use_touch_controls() -> bool:
+	if touch_override == 1:
+		return true
+	if touch_override == 0:
+		return false
+	return is_touch_device
+
+
+func xp_for_next_level(level: int = -1) -> int:
+	var lv := elephant_level if level < 0 else level
+	return 100 + (lv - 1) * 60
+
+
+func get_elephant_max_hp() -> int:
+	return 100 + (elephant_level - 1) * 15
+
+
+func get_water_damage() -> int:
+	return 14 + (elephant_level - 1) * 3
+
+
+func get_dash_cooldown() -> float:
+	return maxf(0.55, 1.25 - (elephant_level - 1) * 0.05)
+
+
+## Grants permanent XP (kept even on loss). Returns true if the elephant leveled up.
+func add_xp(amount: int) -> bool:
+	if amount <= 0:
+		return false
+	elephant_xp += amount
+	var leveled := false
+	while elephant_xp >= xp_for_next_level(elephant_level):
+		elephant_xp -= xp_for_next_level(elephant_level)
+		elephant_level += 1
+		leveled = true
+	_save()
+	progression_changed.emit()
+	return leveled
+
+
+func add_currency(amount: int) -> void:
+	if amount <= 0:
+		return
+	currency += amount
+	_save()
+	progression_changed.emit()
+
+
+func complete_objective(index: int) -> void:
+	if index >= unlocked_objective and unlocked_objective < Objectives.LIST.size() - 1:
+		unlocked_objective = index + 1
+	_save()
+	progression_changed.emit()
+
+
+func start_objective(index: int) -> void:
+	current_objective = clampi(index, 0, Objectives.LIST.size() - 1)
+	get_tree().paused = false
+	_switch_scene(GAME_SCENE, Color(0.04, 0.11, 0.19))
+
+
+func go_to_menu() -> void:
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_switch_scene(MENU_SCENE, Color(0.03, 0.08, 0.15))
+
+
+func update_settings(new_master: float, new_sfx: float, new_fullscreen: bool, new_touch_override: int) -> void:
+	master_volume = clampf(new_master, 0.0, 1.0)
+	sfx_volume = clampf(new_sfx, 0.0, 1.0)
+	fullscreen = new_fullscreen
+	touch_override = new_touch_override
+	_apply_settings()
+	_save()
+	settings_changed.emit()
+	touch_mode_changed.emit(use_touch_controls())
+
+
+func reset_save_data() -> void:
+	elephant_level = 1
+	elephant_xp = 0
+	currency = 0
+	unlocked_objective = 0
+	current_objective = 0
+	_save()
+	progression_changed.emit()
+
+
+func _apply_settings() -> void:
+	var master_idx := AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_volume_db(master_idx, linear_to_db(maxf(master_volume, 0.001)))
+		AudioServer.set_bus_mute(master_idx, master_volume <= 0.001)
+	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		var target_mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != target_mode:
+			DisplayServer.window_set_mode(target_mode)
+
+
+func _save() -> void:
+	if not saving_enabled:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("progression", "elephant_level", elephant_level)
+	cfg.set_value("progression", "elephant_xp", elephant_xp)
+	cfg.set_value("progression", "currency", currency)
+	cfg.set_value("progression", "unlocked_objective", unlocked_objective)
+	cfg.set_value("settings", "master_volume", master_volume)
+	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "fullscreen", fullscreen)
+	cfg.set_value("settings", "touch_override", touch_override)
+	cfg.save(SAVE_PATH)
+
+
+func _load() -> void:
+	if not saving_enabled:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	elephant_level = maxi(1, int(cfg.get_value("progression", "elephant_level", 1)))
+	elephant_xp = maxi(0, int(cfg.get_value("progression", "elephant_xp", 0)))
+	currency = maxi(0, int(cfg.get_value("progression", "currency", 0)))
+	unlocked_objective = clampi(int(cfg.get_value("progression", "unlocked_objective", 0)), 0, Objectives.LIST.size() - 1)
+	master_volume = clampf(float(cfg.get_value("settings", "master_volume", 0.8)), 0.0, 1.0)
+	sfx_volume = clampf(float(cfg.get_value("settings", "sfx_volume", 0.8)), 0.0, 1.0)
+	fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
+	touch_override = int(cfg.get_value("settings", "touch_override", -1))
+
+
+func _switch_scene(path: String, color: Color) -> void:
+	if _switching:
+		_queued_scene = [path, color]
+		return
+	_switching = true
+	_fade.color = Color(color.r, color.g, color.b, 0.0)
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.16)
+	await tw.finished
+	get_tree().change_scene_to_file(path)
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.16)
+	await tw2.finished
+	_switching = false
+	if not _queued_scene.is_empty():
+		var next := _queued_scene
+		_queued_scene = []
+		_switch_scene(next[0], next[1])
