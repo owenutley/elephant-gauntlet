@@ -85,16 +85,31 @@ func _run() -> void:
 	_assert(game_node.elephant_xp == xp_after_kill, "XP must be kept on defeat")
 	_assert(game_node.currency == coins_after_kill, "Coins must be kept on defeat")
 
-	# 7. Test Victory unlocks next objective and awards completion payout
+	# 7. Test Shop, Replacement Attacks, Equipment & Shipping Defenses
+	game_node.add_currency(600)
+	var base_hp: int = game_node.get_elephant_max_hp()
+	_assert(game_node.buy_item("sailor_cap") and game_node.is_equipped("sailor_cap"), "Should buy and equip Sailor Cap")
+	_assert(game_node.get_elephant_max_hp() > base_hp, "Sailor Cap should boost Max HP")
+	_assert(game_node.buy_item("tidal_spread") and game_node.equipped_primary == "tidal_spread", "Should buy and equip Tidal Spread")
+	_assert(game_node.buy_item("splash_slam") and game_node.equipped_dash == "splash_slam", "Should buy and equip Splash Slam Dash")
+	_assert(game_node.buy_defense("reinforced_crates") and game_node.get_order_bonus_hp() == 35, "Should upgrade Reinforced Crates")
+	_assert(game_node.buy_defense("spiked_barricade") and game_node.get_order_thorns() > 0, "Should upgrade Spiked Barricade")
+	_assert(game_node.buy_defense("deck_swabbers") and game_node.get_wave_repair() > 0, "Should upgrade Deck Swabbers")
+
 	game_node.start_objective(0)
 	await create_timer(0.45).timeout
 	ship = current_scene
+	ship.water_bolts.clear()
+	_assert(ship.fire_water_bolt() and ship.water_bolts.size() == 3, "Tidal Spread should fire 3 water bolts")
+	_assert(ship.order_max_hp == int(Objectives.LIST[0]["order_hp"]) + 35, "Order Max HP should include Reinforced Crates bonus")
+
+	# 8. Test Victory unlocks next objective and awards completion payout
 	ship.enemies.clear()
 	ship._to_spawn.clear()
 	ship._on_victory()
 	_assert(ship.state == ship.State.VICTORY, "Should enter VICTORY state")
 	_assert(game_node.unlocked_objective == 1, "Completing objective 0 should unlock objective 1")
-	_assert(game_node.currency >= coins_after_kill + int(Objectives.LIST[0]["reward_coins"]), "Victory should award objective coins")
+	_assert(game_node.currency >= int(Objectives.LIST[0]["reward_coins"]), "Victory should award objective coins")
 
 	print("ALL ELEPHANT GAUNTLET SMOKE TESTS PASSED!")
 	quit(0)

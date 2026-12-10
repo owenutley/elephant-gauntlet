@@ -4,13 +4,14 @@ extends Node2D
 
 const Objectives := preload("res://scripts/objectives.gd")
 
-enum Page { MAIN, OBJECTIVES, SETTINGS }
+enum Page { MAIN, OBJECTIVES, SHOP, SETTINGS }
 
 var _page: Page = Page.MAIN
 var _scroll_offset: float = 0.0
 
 var _main_panel: PanelContainer
 var _objectives_panel: PanelContainer
+var _shop_panel: ShopPanel
 var _settings_panel: SettingsPanel
 
 var _level_label: Label
@@ -153,6 +154,13 @@ func _build_ui() -> void:
 	play_btn.pressed.connect(func(): _show_page(Page.OBJECTIVES))
 	main_vbox.add_child(play_btn)
 
+	var shop_btn := Button.new()
+	shop_btn.text = "Shop & Loadout"
+	shop_btn.custom_minimum_size = Vector2(0, 44)
+	GameTheme.style_button(shop_btn, false, 18)
+	shop_btn.pressed.connect(func(): _show_page(Page.SHOP))
+	main_vbox.add_child(shop_btn)
+
 	var settings_btn := Button.new()
 	settings_btn.text = "Settings"
 	settings_btn.custom_minimum_size = Vector2(0, 44)
@@ -213,7 +221,12 @@ func _build_ui() -> void:
 	obj_back.pressed.connect(func(): _show_page(Page.MAIN))
 	obj_vbox.add_child(obj_back)
 
-	# 3. SETTINGS PANEL
+	# 3. SHOP & LOADOUT PANEL
+	_shop_panel = ShopPanel.new()
+	_shop_panel.closed.connect(func(): _show_page(Page.MAIN))
+	center.add_child(_shop_panel)
+
+	# 4. SETTINGS PANEL
 	_settings_panel = SettingsPanel.new()
 	_settings_panel.closed.connect(func(): _show_page(Page.MAIN))
 	center.add_child(_settings_panel)
@@ -223,11 +236,14 @@ func _show_page(p: Page) -> void:
 	_page = p
 	_main_panel.visible = (p == Page.MAIN)
 	_objectives_panel.visible = (p == Page.OBJECTIVES)
+	_shop_panel.visible = (p == Page.SHOP)
 	_settings_panel.visible = (p == Page.SETTINGS)
 	if p == Page.SETTINGS:
 		_settings_panel.refresh_from_game()
 	elif p == Page.OBJECTIVES:
 		_refresh_objectives()
+	elif p == Page.SHOP:
+		_shop_panel.refresh()
 
 
 func _refresh_header() -> void:

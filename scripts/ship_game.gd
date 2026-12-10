@@ -55,10 +55,12 @@ var _shot_cd: float = 0.0
 var _dash_timer: float = 0.0
 var _dash_cd_timer: float = 0.0
 var _dash_dir: Vector2 = Vector2.RIGHT
+var _dash_speed: float = DASH_SPEED
 var _hit_flash: float = 0.0
 var _dash_afterimages: Array[Dictionary] = []
 
 ## Entities
+var _next_enemy_id: int = 1
 var enemies: Array[Dictionary] = []
 var water_bolts: Array[Dictionary] = []
 var enemy_projectiles: Array[Dictionary] = []
@@ -79,7 +81,7 @@ func _ready() -> void:
 	objective_index = Game.current_objective
 	objective_data = Objectives.get_objective(objective_index)
 	total_waves = int(objective_data["waves"])
-	order_max_hp = int(objective_data["order_hp"])
+	order_max_hp = int(objective_data["order_hp"]) + Game.get_order_bonus_hp()
 	order_hp = order_max_hp
 
 	elephant_max_hp = Game.get_elephant_max_hp()
@@ -144,24 +146,43 @@ func try_dash(custom_dir: Vector2 = Vector2.ZERO) -> bool:
 		dir = _get_move_vector()
 	if dir.length_squared() < 0.01:
 		dir = elephant_aim
+	var dash_data: Dictionary = Game.get_dash_ability()
 	_dash_dir = dir.normalized()
-	_dash_timer = DASH_DURATION
+	_dash_speed = float(dash_data["speed"])
+	_dash_timer = float(dash_data["duration"])
 	_dash_cd_timer = Game.get_dash_cooldown()
 	return true
 
 
 func fire_water_bolt() -> bool:
-	if state != State.PLAYING or _shot_cd > 0.0 or water_pressure < WATER_COST:
+	var atk: Dictionary = Game.get_primary_attack()
+	var w_cost: float = float(atk["water_cost"])
+	if state != State.PLAYING or _shot_cd > 0.0 or water_pressure < w_cost:
 		return false
-	water_pressure = maxf(0.0, water_pressure - WATER_COST)
-	_shot_cd = SHOT_INTERVAL
-	var muzzle := elephant_pos + elephant_aim * (ELEPHANT_RADIUS + 10.0)
-	water_bolts.append({
-		"pos": muzzle,
-		"vel": elephant_aim * WATER_BOLT_SPEED,
-		"damage": Game.get_water_damage(),
-		"life": 1.35,
-	})
+	water_pressure = maxf(0.0, water_pressure - w_cost)
+	_shot_cd = float(atk["shot_interval"])
+	var count := int(atk["count"])
+	var spread_rad := deg_to_rad(float(atk["spread_deg"]))
+	var base_angle := elephant_aim.angle()
+	var dmg := Game.get_water_damage()
+	var b_speed := float(atk["bolt_speed"])
+	var b_rad := float(atk["bolt_radius"])
+	var b_kb := float(atk["knockback"])
+	var b_pierce := int(atk["pierce"])
+	for i in range(count):
+		var offset := 0.0 if count == 1 else (float(i) / float(count - 1) - 0.5) * spread_rad
+		var dir := Vector2.from_angle(base_angle + offset)
+		var muzzle := elephant_pos + dir * (ELEPHANT_RADIUS + 10.0)
+		water_bolts.append({
+			"pos": muzzle,
+			"vel": dir * b_speed,
+			"damage": dmg,
+			"radius": b_rad,
+			"knockback": b_kb,
+			"pierce": b_pierce,
+			"hit_ids": [],
+			"life": 1.35,
+		})
 	return true
 
 
@@ -193,11 +214,19 @@ func _update_elephant(delta: float) -> void:
 	# Movement or Dash
 	if _dash_timer > 0.0:
 		_dash_timer = maxf(0.0, _dash_timer - delta)
-		elephant_pos += _dash_dir * DASH_SPEED * delta
+		elephant_pos += _dash_dir * _dash_speed * delta
 		_dash_afterimages.append({"pos": elephant_pos, "alpha": 0.55})
+		if _dash_timer <= 0.0:
+			var dash_data: Dictionary = Game.get_dash_ability()
+			if float(dash_data["splash_radius"]) > 0.0:
+				_trigger_dash_splash(
+					float(dash_data["splash_radius"]),
+					int(dash_data["splash_damage"]),
+					float(dash_data["splash_knockback"])
+				)
 	else:
 		var move := _get_move_vector()
-		elephant_pos += move * ELEPHANT_SPEED * delta
+		elephant_pos += move * Game.get_elephant_speed() * delta
 
 	for i in range(_dash_afterimages.size() - 1, -1, -1):
 		var alpha: float = float(_dash_afterimages[i]["alpha"]) - delta * 3.0
@@ -214,11 +243,13 @@ func _update_elephant(delta: float) -> void:
 	if firing:
 		fire_water_bolt()
 	else:
-		water_pressure = minf(WATER_MAX, water_pressure + WATER_REGEN * delta)
+		water_pressure = minf(WATER_MAX, water_pressure + Game.get_water_regen() * delta)
 
 
 func _start_wave(idx: int) -> void:
 	wave_index = idx
+	if idx > 0 and Game.get_wave_repair() > 0:
+		order_hp = mini(order_max_hp, order_hp + Game.get_wave_repair())
 	_to_spawn.clear()
 	var count := Objectives.wave_enemy_count(objective_data, idx)
 	for _i in range(count):
@@ -272,6 +303,7 @@ func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Diction
 			pos = Vector2(DECK_RECT.end.x - 16.0, randf_range(DECK_RECT.position.y + 60.0, DECK_RECT.end.y - 60.0))
 
 	var e := {
+		"id": _next_enemy_id,
 		"kind": kind,
 		"pos": pos,
 		"vel": Vector2.ZERO,
@@ -337,6 +369,7 @@ func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Diction
 			e["xp"] = 15
 			e["color"] = Color(0.72, 0.40, 0.90)
 
+	_next_enemy_id += 1
 	enemies.append(e)
 	return e
 
@@ -347,29 +380,39 @@ func _update_water_bolts(delta: float) -> void:
 		b["pos"] += b["vel"] * delta
 		b["life"] -= delta
 
+		var b_rad := float(b.get("radius", WATER_BOLT_RADIUS))
 		var remove: bool = float(b["life"]) <= 0.0 or not DECK_RECT.grow(24.0).has_point(b["pos"])
-		if not remove and b["pos"].distance_to(MAST_POS) < MAST_RADIUS + WATER_BOLT_RADIUS:
+		if not remove and b["pos"].distance_to(MAST_POS) < MAST_RADIUS + b_rad:
 			_add_splash(b["pos"], GameTheme.COLOR_WATER, 12.0)
 			remove = true
 
 		if not remove:
+			var hit_ids: Array = b["hit_ids"]
 			for j in range(enemies.size() - 1, -1, -1):
 				var e := enemies[j]
-				if b["pos"].distance_to(e["pos"]) < float(e["radius"]) + WATER_BOLT_RADIUS:
+				var eid := int(e["id"])
+				if hit_ids.has(eid):
+					continue
+				if b["pos"].distance_to(e["pos"]) < float(e["radius"]) + b_rad:
+					hit_ids.append(eid)
 					e["hp"] -= int(b["damage"])
-					e["knockback"] += b["vel"].normalized() * WATER_KNOCKBACK
+					e["knockback"] += b["vel"].normalized() * float(b.get("knockback", WATER_KNOCKBACK))
 					_add_splash(b["pos"], GameTheme.COLOR_WATER, 16.0)
-					remove = true
 					if e["hp"] <= 0:
 						_kill_enemy(j)
-					break
+					if int(b["pierce"]) > 0:
+						b["pierce"] = int(b["pierce"]) - 1
+					else:
+						remove = true
+						break
 
 		if remove:
 			water_bolts.remove_at(i)
 
 
 func _update_enemies(delta: float) -> void:
-	for e in enemies:
+	for idx in range(enemies.size() - 1, -1, -1):
+		var e := enemies[idx]
 		e["attack_cd"] = maxf(0.0, float(e["attack_cd"]) - delta)
 		var target_pos := ORDER_POS if bool(e["target_ship"]) else elephant_pos
 		var target_rad := ORDER_RADIUS if bool(e["target_ship"]) else ELEPHANT_RADIUS
@@ -406,10 +449,12 @@ func _update_enemies(delta: float) -> void:
 			elif float(e["attack_cd"]) <= 0.0:
 				e["attack_cd"] = float(e["attack_rate"])
 				if bool(e["target_ship"]):
-					_damage_order(int(e["damage"]))
+					_damage_order(int(e["damage"]), idx)
 				else:
 					_damage_elephant(int(e["damage"]))
 
+		if idx >= enemies.size() or enemies[idx] != e:
+			continue
 		e["pos"] += (move_dir * float(e["speed"]) + e["knockback"]) * delta
 		e["knockback"] = e["knockback"].move_toward(Vector2.ZERO, 420.0 * delta)
 		e["pos"] = _clamp_to_deck(e["pos"], float(e["radius"]))
@@ -468,12 +513,34 @@ func _damage_elephant(amount: int) -> void:
 		_on_defeat("The elephant was overwhelmed!")
 
 
-func _damage_order(amount: int) -> void:
+func _damage_order(amount: int, melee_attacker_idx: int = -1) -> void:
 	if state != State.PLAYING:
 		return
-	order_hp = maxi(0, order_hp - amount)
+	var reduced := maxi(1, roundi(float(amount) * (1.0 - Game.get_order_damage_reduction())))
+	order_hp = maxi(0, order_hp - reduced)
+	if melee_attacker_idx >= 0 and melee_attacker_idx < enemies.size():
+		var thorns := Game.get_order_thorns()
+		if thorns > 0:
+			var attacker := enemies[melee_attacker_idx]
+			attacker["hp"] -= thorns
+			_add_splash(attacker["pos"], GameTheme.COLOR_ORDER, 12.0)
+			if int(attacker["hp"]) <= 0:
+				_kill_enemy(melee_attacker_idx)
 	if order_hp <= 0:
 		_on_defeat("The shipping order was destroyed!")
+
+
+func _trigger_dash_splash(radius: float, dmg: int, knockback: float) -> void:
+	_add_splash(elephant_pos, GameTheme.COLOR_WATER, radius)
+	for j in range(enemies.size() - 1, -1, -1):
+		var e := enemies[j]
+		var delta := Vector2(e["pos"]) - elephant_pos
+		if delta.length() <= radius + float(e["radius"]):
+			var dir := delta.normalized() if delta.length() > 0.01 else Vector2.RIGHT
+			e["hp"] -= dmg
+			e["knockback"] += dir * knockback
+			if int(e["hp"]) <= 0:
+				_kill_enemy(j)
 
 
 func _on_victory() -> void:
@@ -593,13 +660,30 @@ func _draw() -> void:
 	draw_circle(elephant_pos + side * 16.0, 10.0, Color(0.46, 0.53, 0.65))
 	draw_circle(elephant_pos - side * 16.0, 10.0, Color(0.46, 0.53, 0.65))
 	draw_circle(elephant_pos, ELEPHANT_RADIUS, el_col)
-	draw_line(elephant_pos, elephant_pos + elephant_aim * (ELEPHANT_RADIUS + 14.0), el_col, 9.0, true)
-	draw_circle(elephant_pos + elephant_aim * (ELEPHANT_RADIUS + 14.0), 4.5, GameTheme.COLOR_WATER)
+	var body_id := String(Game.equipped_gear.get("body", ""))
+	if body_id != "" and ShopCatalog.EQUIPMENT.has(body_id):
+		var b_col: Color = ShopCatalog.EQUIPMENT[body_id]["color"]
+		draw_arc(elephant_pos, ELEPHANT_RADIUS - 3.0, 0.0, TAU, 22, b_col, 5.0)
+
+	var trunk_tip := elephant_pos + elephant_aim * (ELEPHANT_RADIUS + 14.0)
+	draw_line(elephant_pos, trunk_tip, el_col, 9.0, true)
+	var trunk_id := String(Game.equipped_gear.get("trunk", ""))
+	if trunk_id != "" and ShopCatalog.EQUIPMENT.has(trunk_id):
+		var t_col: Color = ShopCatalog.EQUIPMENT[trunk_id]["color"]
+		draw_circle(trunk_tip - elephant_aim * 4.0, 6.0, t_col)
+	draw_circle(trunk_tip, 4.5, GameTheme.COLOR_WATER)
+
+	var head_id := String(Game.equipped_gear.get("head", ""))
+	if head_id != "" and ShopCatalog.EQUIPMENT.has(head_id):
+		var h_col: Color = ShopCatalog.EQUIPMENT[head_id]["color"]
+		draw_circle(elephant_pos + elephant_aim * 4.0, 10.0, h_col)
+		draw_arc(elephant_pos + elephant_aim * 4.0, 10.0, 0.0, TAU, 16, GameTheme.COLOR_GOLD, 1.5)
 
 	# 8. Projectiles & Splashes
 	for b in water_bolts:
-		draw_circle(b["pos"], WATER_BOLT_RADIUS, GameTheme.COLOR_WATER)
-		draw_circle(b["pos"], WATER_BOLT_RADIUS * 0.5, Color.WHITE)
+		var b_rad := float(b.get("radius", WATER_BOLT_RADIUS))
+		draw_circle(b["pos"], b_rad, GameTheme.COLOR_WATER)
+		draw_circle(b["pos"], b_rad * 0.5, Color.WHITE)
 
 	for p in enemy_projectiles:
 		draw_circle(p["pos"], 5.5, p["color"])
