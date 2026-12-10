@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## In-game HUD, Pause Menu (with Settings), End-of-Round Summary, and Touch Controls.
 
-const VirtualJoystick := preload("res://scripts/ui/virtual_joystick.gd")
+const TouchJoystick := preload("res://scripts/ui/virtual_joystick.gd")
 const Objectives := preload("res://scripts/objectives.gd")
 
 var _game: ShipGame
@@ -139,12 +139,12 @@ func _build_ui() -> void:
 	root.add_child(_banner_lbl)
 
 	# Touch controls
-	_move_stick = VirtualJoystick.new()
+	_move_stick = TouchJoystick.new()
 	_move_stick.zone_width = 0.45
 	_move_stick.zone_on_right = false
 	root.add_child(_move_stick)
 
-	_aim_stick = VirtualJoystick.new()
+	_aim_stick = TouchJoystick.new()
 	_aim_stick.zone_width = 0.45
 	_aim_stick.zone_on_right = true
 	_aim_stick.accent_color = GameTheme.COLOR_GOLD
