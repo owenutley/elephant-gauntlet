@@ -345,7 +345,7 @@ func _update_water_bolts(delta: float) -> void:
 		b["pos"] += b["vel"] * delta
 		b["life"] -= delta
 
-		var remove := b["life"] <= 0.0 or not DECK_RECT.grow(24.0).has_point(b["pos"])
+		var remove: bool = float(b["life"]) <= 0.0 or not DECK_RECT.grow(24.0).has_point(b["pos"])
 		if not remove and b["pos"].distance_to(MAST_POS) < MAST_RADIUS + WATER_BOLT_RADIUS:
 			_add_splash(b["pos"], GameTheme.COLOR_WATER, 12.0)
 			remove = true
@@ -421,7 +421,7 @@ func _update_enemy_projectiles(delta: float) -> void:
 		p["pos"] += p["vel"] * delta
 		p["life"] -= delta
 
-		var remove := p["life"] <= 0.0 or not DECK_RECT.grow(24.0).has_point(p["pos"])
+		var remove: bool = float(p["life"]) <= 0.0 or not DECK_RECT.grow(24.0).has_point(p["pos"])
 		if not remove and p["pos"].distance_to(MAST_POS) < MAST_RADIUS + 5.0:
 			_add_splash(p["pos"], p["color"], 10.0)
 			remove = true
