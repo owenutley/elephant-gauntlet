@@ -1,3 +1,4 @@
+class_name ShipGame
 extends Node2D
 ## Main gameplay scene for Elephant Gauntlet:
 ## Sailing ship deck, Shipping Order defense, Elephant (Water Attack + Invulnerable Dash),
@@ -199,8 +200,9 @@ func _update_elephant(delta: float) -> void:
 		elephant_pos += move * ELEPHANT_SPEED * delta
 
 	for i in range(_dash_afterimages.size() - 1, -1, -1):
-		_dash_afterimages[i]["alpha"] -= delta * 3.0
-		if _dash_afterimages[i]["alpha"] <= 0.0:
+		var alpha: float = float(_dash_afterimages[i]["alpha"]) - delta * 3.0
+		_dash_afterimages[i]["alpha"] = alpha
+		if alpha <= 0.0:
 			_dash_afterimages.remove_at(i)
 
 	elephant_pos = _clamp_to_deck(elephant_pos, ELEPHANT_RADIUS)
@@ -371,7 +373,7 @@ func _update_enemies(delta: float) -> void:
 		e["attack_cd"] = maxf(0.0, float(e["attack_cd"]) - delta)
 		var target_pos := ORDER_POS if bool(e["target_ship"]) else elephant_pos
 		var target_rad := ORDER_RADIUS if bool(e["target_ship"]) else ELEPHANT_RADIUS
-		var to_target: Vector2 = target_pos - e["pos"]
+		var to_target: Vector2 = target_pos - Vector2(e["pos"])
 		var dist := to_target.length()
 		var dir := to_target.normalized() if dist > 0.01 else Vector2.RIGHT
 
@@ -567,7 +569,7 @@ func _draw() -> void:
 
 	# 5. Dash afterimages
 	for img in _dash_afterimages:
-		draw_circle(img["pos"], ELEPHANT_RADIUS, Color(0.45, 0.85, 1.0, float(img["alpha"])))
+		draw_circle(Vector2(img["pos"]), ELEPHANT_RADIUS, Color(0.45, 0.85, 1.0, float(img["alpha"])))
 
 	# 6. Enemies
 	for e in enemies:

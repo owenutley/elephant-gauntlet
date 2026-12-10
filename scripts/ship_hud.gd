@@ -1,10 +1,9 @@
 extends CanvasLayer
 ## In-game HUD, Pause Menu (with Settings), End-of-Round Summary, and Touch Controls.
 
-const VirtualJoystick := preload("res://scripts/ui/virtual_joystick.gd")
 const Objectives := preload("res://scripts/objectives.gd")
 
-var _game: Node2D
+var _game: ShipGame
 
 var _order_bar: ProgressBar
 var _order_lbl: Label
@@ -26,8 +25,8 @@ var _end_title: Label
 var _end_stats: Label
 var _next_btn: Button
 
-var _move_stick: Control
-var _aim_stick: Control
+var _move_stick: VirtualJoystick
+var _aim_stick: VirtualJoystick
 var _dash_touch_btn: Button
 
 
@@ -36,7 +35,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func setup(game_node: Node2D) -> void:
+func setup(game_node: ShipGame) -> void:
 	_game = game_node
 	_build_ui()
 	Game.touch_mode_changed.connect(_update_touch_visibility)

@@ -1,3 +1,4 @@
+class_name VirtualJoystick
 extends Control
 ## Multi-touch virtual analog joystick for mobile/touch play.
 
