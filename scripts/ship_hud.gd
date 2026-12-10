@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## In-game HUD, Pause Menu (with Settings), End-of-Round Summary, and Touch Controls.
 
+const VirtualJoystick := preload("res://scripts/ui/virtual_joystick.gd")
 const Objectives := preload("res://scripts/objectives.gd")
 
 var _game: ShipGame
@@ -25,8 +26,8 @@ var _end_title: Label
 var _end_stats: Label
 var _next_btn: Button
 
-var _move_stick: VirtualJoystick
-var _aim_stick: VirtualJoystick
+var _move_stick: Control
+var _aim_stick: Control
 var _dash_touch_btn: Button
 
 
