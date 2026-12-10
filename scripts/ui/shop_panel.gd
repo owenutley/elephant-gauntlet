@@ -122,7 +122,7 @@ func _build_ui() -> void:
 
 	# Bottom Back button
 	var back_btn := Button.new()
-	back_btn.text = "Back to Menu"
+	back_btn.text = "Back to Voyages"
 	back_btn.custom_minimum_size = Vector2(180, 40)
 	back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	GameTheme.style_button(back_btn, false, 16)

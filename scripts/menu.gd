@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("back") and _page != Page.MAIN:
-		_show_page(Page.MAIN)
+		_show_page(Page.OBJECTIVES if _page == Page.SHOP else Page.MAIN)
 		get_viewport().set_input_as_handled()
 
 
@@ -154,13 +154,6 @@ func _build_ui() -> void:
 	play_btn.pressed.connect(func(): _show_page(Page.OBJECTIVES))
 	main_vbox.add_child(play_btn)
 
-	var shop_btn := Button.new()
-	shop_btn.text = "Shop & Loadout"
-	shop_btn.custom_minimum_size = Vector2(0, 44)
-	GameTheme.style_button(shop_btn, false, 18)
-	shop_btn.pressed.connect(func(): _show_page(Page.SHOP))
-	main_vbox.add_child(shop_btn)
-
 	var settings_btn := Button.new()
 	settings_btn.text = "Settings"
 	settings_btn.custom_minimum_size = Vector2(0, 44)
@@ -213,17 +206,28 @@ func _build_ui() -> void:
 		grid.add_child(btn)
 		_objective_buttons.append(btn)
 
+	var obj_actions := HBoxContainer.new()
+	obj_actions.add_theme_constant_override("separation", 14)
+	obj_actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	obj_vbox.add_child(obj_actions)
+
 	var obj_back := Button.new()
 	obj_back.text = "Back"
 	obj_back.custom_minimum_size = Vector2(180, 42)
-	obj_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	GameTheme.style_button(obj_back, false, 16)
 	obj_back.pressed.connect(func(): _show_page(Page.MAIN))
-	obj_vbox.add_child(obj_back)
+	obj_actions.add_child(obj_back)
+
+	var shop_btn := Button.new()
+	shop_btn.text = "Shop & Loadout"
+	shop_btn.custom_minimum_size = Vector2(200, 42)
+	GameTheme.style_button(shop_btn, true, 16)
+	shop_btn.pressed.connect(func(): _show_page(Page.SHOP))
+	obj_actions.add_child(shop_btn)
 
 	# 3. SHOP & LOADOUT PANEL
 	_shop_panel = ShopPanel.new()
-	_shop_panel.closed.connect(func(): _show_page(Page.MAIN))
+	_shop_panel.closed.connect(func(): _show_page(Page.OBJECTIVES))
 	center.add_child(_shop_panel)
 
 	# 4. SETTINGS PANEL
