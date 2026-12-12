@@ -31,8 +31,11 @@ const DASH_SPEED := 600.0
 enum State { PLAYING, VICTORY, DEFEAT }
 
 var state: State = State.PLAYING
+var game_mode: String = "valuables"
 var objective_index: int = 0
 var objective_data: Dictionary = {}
+var _xp_mult: float = 1.0
+var _wave_spawn_interval: float = 1.4
 
 var wave_index: int = 0
 var total_waves: int = 1
@@ -78,9 +81,26 @@ var _hud: CanvasLayer
 
 
 func _ready() -> void:
+	game_mode = Game.game_mode
 	objective_index = Game.current_objective
-	objective_data = Objectives.get_objective(objective_index)
-	total_waves = int(objective_data["waves"])
+	if game_mode == "endless":
+		objective_data = {
+			"name": "Endless Practice",
+			"waves": 999,
+			"order_hp": 140,
+			"reward_coins": 0,
+			"reward_xp": 0,
+		}
+		total_waves = 999
+		_xp_mult = 1.0
+	elif game_mode == "power":
+		objective_data = Objectives.get_power_trial(objective_index)
+		total_waves = int(objective_data["waves"])
+		_xp_mult = float(objective_data.get("xp_mult", 2.0))
+	else:
+		objective_data = Objectives.get_objective(objective_index)
+		total_waves = int(objective_data["waves"])
+		_xp_mult = 1.0
 	order_max_hp = int(objective_data["order_hp"]) + Game.get_order_bonus_hp()
 	order_hp = order_max_hp
 
@@ -251,12 +271,22 @@ func _start_wave(idx: int) -> void:
 	if idx > 0 and Game.get_wave_repair() > 0:
 		order_hp = mini(order_max_hp, order_hp + Game.get_wave_repair())
 	_to_spawn.clear()
-	var count := Objectives.wave_enemy_count(objective_data, idx)
-	for _i in range(count):
-		_to_spawn.append(_pick_enemy_type(objective_data["weights"]))
+	if game_mode == "endless":
+		Game.record_endless_wave(idx + 1)
+		var cfg := Objectives.get_endless_wave(idx)
+		_wave_spawn_interval = float(cfg["spawn_interval"])
+		for _i in range(int(cfg["count"])):
+			_to_spawn.append(_pick_enemy_type(cfg["weights"]))
+		if _hud and _hud.has_method("show_banner"):
+			_hud.show_banner("ENDLESS WAVE %d" % (wave_index + 1))
+	else:
+		_wave_spawn_interval = float(objective_data["spawn_interval"])
+		var count := Objectives.wave_enemy_count(objective_data, idx)
+		for _i in range(count):
+			_to_spawn.append(_pick_enemy_type(objective_data["weights"]))
+		if _hud and _hud.has_method("show_banner"):
+			_hud.show_banner("WAVE %d / %d" % [wave_index + 1, total_waves])
 	_spawn_timer = 0.6
-	if _hud and _hud.has_method("show_banner"):
-		_hud.show_banner("WAVE %d / %d" % [wave_index + 1, total_waves])
 
 
 func _pick_enemy_type(weights: Dictionary) -> String:
@@ -280,12 +310,12 @@ func _update_spawning(delta: float) -> void:
 		if _spawn_timer <= 0.0:
 			var kind: String = _to_spawn.pop_front()
 			spawn_enemy(kind)
-			_spawn_timer = float(objective_data["spawn_interval"])
+			_spawn_timer = _wave_spawn_interval
 	elif enemies.is_empty():
 		_wave_pause_timer += delta
 		if _wave_pause_timer >= 1.2:
 			_wave_pause_timer = 0.0
-			if wave_index + 1 < total_waves:
+			if game_mode == "endless" or wave_index + 1 < total_waves:
 				_start_wave(wave_index + 1)
 			else:
 				_on_victory()
@@ -492,7 +522,7 @@ func _update_enemy_projectiles(delta: float) -> void:
 
 func _kill_enemy(idx: int) -> void:
 	var e := enemies[idx]
-	var xp := int(e["xp"])
+	var xp := roundi(float(e["xp"]) * _xp_mult)
 	var coins := int(e["coins"])
 	run_xp += xp
 	run_coins += coins
@@ -552,9 +582,11 @@ func _on_victory() -> void:
 	if Game.add_xp(reward_xp):
 		run_leveled_up = true
 	Game.add_currency(reward_coins)
-	Game.complete_objective(objective_index)
+	if game_mode == "valuables":
+		Game.complete_objective(objective_index)
 	if _hud and _hud.has_method("show_end_screen"):
-		_hud.show_end_screen(true, "Shipping Order Delivered!")
+		var msg := "Power Trial Complete!" if game_mode == "power" else "Shipping Order Delivered!"
+		_hud.show_end_screen(true, msg)
 
 
 func _on_defeat(reason: String) -> void:

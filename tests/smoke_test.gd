@@ -111,5 +111,19 @@ func _run() -> void:
 	_assert(game_node.unlocked_objective == 1, "Completing objective 0 should unlock objective 1")
 	_assert(game_node.currency >= int(Objectives.LIST[0]["reward_coins"]), "Victory should award objective coins")
 
+	# 9. Test Unequipping Gear, Endless Practice, and Search for Power
+	game_node.unequip_gear("head")
+	_assert(String(game_node.equipped_gear["head"]) == "", "Should unequip head gear")
+
+	game_node.start_endless()
+	await create_timer(0.45).timeout
+	ship = current_scene
+	_assert(ship.game_mode == "endless" and game_node.best_endless_wave >= 1, "Endless Practice should start and record wave 1")
+
+	game_node.start_power_search(0)
+	await create_timer(0.45).timeout
+	ship = current_scene
+	_assert(ship.game_mode == "power", "Search for Power should start in power mode")
+
 	print("ALL ELEPHANT GAUNTLET SMOKE TESTS PASSED!")
 	quit(0)

@@ -132,3 +132,64 @@ static func get_objective(index: int) -> Dictionary:
 
 static func wave_enemy_count(obj: Dictionary, wave_index: int) -> int:
 	return int(obj["base_enemies"]) + wave_index * int(obj["enemies_per_wave"])
+
+
+const POWER_TRIALS: Array[Dictionary] = [
+	{
+		"name": "Tidal Awakening",
+		"desc": "Fast 2-wave clash with 2x Elephant XP per enemy.",
+		"waves": 2,
+		"base_enemies": 6,
+		"enemies_per_wave": 3,
+		"spawn_interval": 1.25,
+		"order_hp": 140,
+		"reward_coins": 30,
+		"reward_xp": 140,
+		"xp_mult": 2.0,
+		"weights": {"rusher": 30, "brawler": 40, "bombardier": 10, "skirmisher": 20},
+	},
+	{
+		"name": "Stormbreaker Gauntlet",
+		"desc": "3 intense waves of brawlers & skirmishers for heavy XP.",
+		"waves": 3,
+		"base_enemies": 8,
+		"enemies_per_wave": 3,
+		"spawn_interval": 1.05,
+		"order_hp": 150,
+		"reward_coins": 55,
+		"reward_xp": 260,
+		"xp_mult": 2.0,
+		"weights": {"rusher": 20, "brawler": 35, "bombardier": 15, "skirmisher": 30},
+	},
+	{
+		"name": "Abyssal Mastery",
+		"desc": "4-wave crucible for maximum Elephant XP growth.",
+		"waves": 4,
+		"base_enemies": 10,
+		"enemies_per_wave": 4,
+		"spawn_interval": 0.90,
+		"order_hp": 160,
+		"reward_coins": 90,
+		"reward_xp": 420,
+		"xp_mult": 2.5,
+		"weights": {"rusher": 25, "brawler": 25, "bombardier": 25, "skirmisher": 25},
+	},
+]
+
+
+static func get_power_trial(index: int) -> Dictionary:
+	return POWER_TRIALS[clampi(index, 0, POWER_TRIALS.size() - 1)]
+
+
+static func get_endless_wave(wave_index: int) -> Dictionary:
+	var count := 5 + wave_index * 2
+	var interval := maxf(0.65, 1.55 - float(wave_index) * 0.06)
+	var r_w := 40
+	var b_w := 30 + mini(20, wave_index * 2)
+	var bm_w := 0 if wave_index < 1 else mini(25, 10 + wave_index * 3)
+	var sk_w := 0 if wave_index < 2 else mini(25, 8 + wave_index * 3)
+	return {
+		"count": count,
+		"spawn_interval": interval,
+		"weights": {"rusher": r_w, "brawler": b_w, "bombardier": bm_w, "skirmisher": sk_w},
+	}

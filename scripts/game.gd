@@ -18,6 +18,8 @@ var elephant_xp: int = 0
 var currency: int = 0
 var unlocked_objective: int = 0  # 0-based index (0..9)
 var current_objective: int = 0
+var game_mode: String = "valuables"  # "valuables", "endless", "power"
+var best_endless_wave: int = 0
 
 ## Shop & Loadout
 var owned_items: Array[String] = ["water_gun", "invuln_dash"]
@@ -185,6 +187,13 @@ func equip_item(id: String) -> bool:
 	return true
 
 
+func unequip_gear(slot: String) -> void:
+	if equipped_gear.has(slot) and String(equipped_gear[slot]) != "":
+		equipped_gear[slot] = ""
+		_save()
+		progression_changed.emit()
+
+
 func get_defense_tier(id: String) -> int:
 	return int(defense_levels.get(id, 0))
 
@@ -238,9 +247,31 @@ func complete_objective(index: int) -> void:
 
 
 func start_objective(index: int) -> void:
+	game_mode = "valuables"
 	current_objective = clampi(index, 0, Objectives.LIST.size() - 1)
 	get_tree().paused = false
 	_switch_scene(GAME_SCENE, Color(0.04, 0.11, 0.19))
+
+
+func start_endless() -> void:
+	game_mode = "endless"
+	current_objective = 0
+	get_tree().paused = false
+	_switch_scene(GAME_SCENE, Color(0.04, 0.11, 0.19))
+
+
+func start_power_search(index: int = 0) -> void:
+	game_mode = "power"
+	current_objective = clampi(index, 0, Objectives.POWER_TRIALS.size() - 1)
+	get_tree().paused = false
+	_switch_scene(GAME_SCENE, Color(0.04, 0.11, 0.19))
+
+
+func record_endless_wave(wave_num: int) -> void:
+	if wave_num > best_endless_wave:
+		best_endless_wave = wave_num
+		_save()
+		progression_changed.emit()
 
 
 func go_to_menu() -> void:
@@ -266,6 +297,7 @@ func reset_save_data() -> void:
 	currency = 0
 	unlocked_objective = 0
 	current_objective = 0
+	best_endless_wave = 0
 	owned_items = ["water_gun", "invuln_dash"]
 	equipped_primary = "water_gun"
 	equipped_dash = "invuln_dash"
@@ -294,6 +326,7 @@ func _save() -> void:
 	cfg.set_value("progression", "elephant_xp", elephant_xp)
 	cfg.set_value("progression", "currency", currency)
 	cfg.set_value("progression", "unlocked_objective", unlocked_objective)
+	cfg.set_value("progression", "best_endless_wave", best_endless_wave)
 	cfg.set_value("shop", "owned_items", owned_items)
 	cfg.set_value("shop", "equipped_primary", equipped_primary)
 	cfg.set_value("shop", "equipped_dash", equipped_dash)
@@ -316,6 +349,7 @@ func _load() -> void:
 	elephant_xp = maxi(0, int(cfg.get_value("progression", "elephant_xp", 0)))
 	currency = maxi(0, int(cfg.get_value("progression", "currency", 0)))
 	unlocked_objective = clampi(int(cfg.get_value("progression", "unlocked_objective", 0)), 0, Objectives.LIST.size() - 1)
+	best_endless_wave = maxi(0, int(cfg.get_value("progression", "best_endless_wave", 0)))
 
 	var loaded_owned: Variant = cfg.get_value("shop", "owned_items", ["water_gun", "invuln_dash"])
 	owned_items = ["water_gun", "invuln_dash"]

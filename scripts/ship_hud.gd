@@ -203,9 +203,9 @@ func _build_ui() -> void:
 	p_vbox.add_child(p_settings_btn)
 
 	var p_retry_btn := Button.new()
-	p_retry_btn.text = "Restart Voyage"
+	p_retry_btn.text = "Restart"
 	GameTheme.style_button(p_retry_btn, false, 17)
-	p_retry_btn.pressed.connect(func(): Game.start_objective(_game.objective_index))
+	p_retry_btn.pressed.connect(func(): _restart_current())
 	p_vbox.add_child(p_retry_btn)
 
 	var p_menu_btn := Button.new()
@@ -247,13 +247,18 @@ func _build_ui() -> void:
 	_next_btn = Button.new()
 	_next_btn.text = "Next Voyage"
 	GameTheme.style_button(_next_btn, true, 18)
-	_next_btn.pressed.connect(func(): Game.start_objective(_game.objective_index + 1))
+	_next_btn.pressed.connect(func():
+		if _game.game_mode == "power":
+			Game.start_power_search(_game.objective_index + 1)
+		else:
+			Game.start_objective(_game.objective_index + 1)
+	)
 	e_vbox.add_child(_next_btn)
 
 	var e_retry := Button.new()
-	e_retry.text = "Retry Voyage"
+	e_retry.text = "Retry"
 	GameTheme.style_button(e_retry, false, 17)
-	e_retry.pressed.connect(func(): Game.start_objective(_game.objective_index))
+	e_retry.pressed.connect(func(): _restart_current())
 	e_vbox.add_child(e_retry)
 
 	var e_menu := Button.new()
@@ -302,12 +307,21 @@ func refresh() -> void:
 	_dash_bar.max_value = 1.0
 	_dash_bar.value = _game.get_dash_cooldown_ratio()
 
-	_voyage_lbl.text = "Voyage %d: %s  |  Wave %d / %d" % [
-		_game.objective_index + 1,
-		_game.objective_data.get("name", ""),
-		_game.wave_index + 1,
-		_game.total_waves,
-	]
+	if _game.game_mode == "endless":
+		_voyage_lbl.text = "Endless Practice  |  Wave %d (Best: %d)" % [_game.wave_index + 1, Game.best_endless_wave]
+	elif _game.game_mode == "power":
+		_voyage_lbl.text = "Search for Power: %s  |  Wave %d / %d" % [
+			_game.objective_data.get("name", ""),
+			_game.wave_index + 1,
+			_game.total_waves,
+		]
+	else:
+		_voyage_lbl.text = "Valuables %d: %s  |  Wave %d / %d" % [
+			_game.objective_index + 1,
+			_game.objective_data.get("name", ""),
+			_game.wave_index + 1,
+			_game.total_waves,
+		]
 	_prog_lbl.text = "Lv.%d  |  %d Coins" % [Game.elephant_level, Game.currency]
 
 
@@ -330,7 +344,21 @@ func show_end_screen(victory: bool, reason: String) -> void:
 	_end_stats.text = "%s\n\nEnemies Defeated: %d\nXP Earned: +%d%s\nCoins Earned: +%d%s" % [
 		reason, _game.run_kills, _game.run_xp, lv_note, _game.run_coins, keep_note
 	]
-	_next_btn.visible = victory and _game.objective_index + 1 < Objectives.LIST.size()
+	if _game.game_mode == "power":
+		_next_btn.visible = victory and _game.objective_index + 1 < Objectives.POWER_TRIALS.size()
+	elif _game.game_mode == "valuables":
+		_next_btn.visible = victory and _game.objective_index + 1 < Objectives.LIST.size()
+	else:
+		_next_btn.visible = false
+
+
+func _restart_current() -> void:
+	if _game.game_mode == "endless":
+		Game.start_endless()
+	elif _game.game_mode == "power":
+		Game.start_power_search(_game.objective_index)
+	else:
+		Game.start_objective(_game.objective_index)
 
 
 func _toggle_pause() -> void:
