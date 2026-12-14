@@ -42,6 +42,8 @@ func _run() -> void:
 	await create_timer(0.45).timeout
 	var ship := current_scene
 	_assert(ship != null and ship.name == "ShipGame", "ShipGame scene did not load")
+	_assert(ship.grid_cols == 24 and ship.grid_rows == 12, "Expected 24x12 grid stage")
+	_assert(ship.cargo_cells.size() == 4 and ship.spawner_positions.size() > 0, "Stage JSON should load cargo and spawners")
 
 	# 4. Test Water Attack
 	ship.elephant_aim = Vector2.RIGHT

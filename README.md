@@ -161,9 +161,13 @@ Enemies come in a **2 × 2 mix** (Melee vs. Ranged, targeting the Shipping Order
 
 ## 7. Deck Layout & Controls
 
-- **Ship Deck (`scripts/ship_game.gd`):** `1280×720` screen, playable deck from `x: 170..1090, y: 125..595`.
-  - **Shipping Order (Cargo):** Left-center of deck (`370, 360`), radius `36`.
-  - **Main Mast (Solid Obstacle):** Right-center of deck (`730, 360`), radius `24` — blocks movement and all projectiles.
+- **Ship Deck Grid (`stages/*.json` + `scripts/ship_game.gd`):**
+  - Default `24 × 12` grid at `40 px` per cell (`960 × 480 px` deck centered in `1280 × 720`).
+  - `player`: `{x, y}` elephant spawn cell.
+  - `cargo` *(or `targets`)*: list of `{x, y}` cells for the Shipping Order crates.
+  - `walls`: solid ship fixtures (masts, hatches) that block movement and projectiles.
+  - `blocks`: destructible deck crates (`{x, y, hp}`) that block movement/shots until broken.
+  - `spawners` *(or `portals`)*: `{x, y}` boarding points where enemies enter.
 - **Controls (`project.godot`):**
   - **Move:** `WASD` or Arrow Keys (left stick on touch)
   - **Aim:** Mouse (right stick on touch)
@@ -187,4 +191,5 @@ Enemies come in a **2 × 2 mix** (Melee vs. Ranged, targeting the Shipping Order
 | `scripts/ui/game_theme.gd` | Colors, borders, and button/panel styles shared across all screens |
 | `scripts/ui/settings_panel.gd` | Volume, Fullscreen, Touch Controls, and Reset Save |
 | `tests/smoke_test.gd` | Automated test script (`godot --headless --path . -s res://tests/smoke_test.gd`) |
+| `stages/` | JSON `24 × 12` deck layouts (`stage_1.json`, `stage_2.json`, `stage_3.json`) |
 | `assets/` | Key art images (`key_art_16bit.jpg`, `key_art_8bit_arcade.jpg`, `key_art_ram_arcade.jpg`) |

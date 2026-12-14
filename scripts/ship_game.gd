@@ -7,13 +7,7 @@ extends Node2D
 const Objectives := preload("res://scripts/objectives.gd")
 
 const WORLD_SIZE := Vector2(1280.0, 720.0)
-const DECK_RECT := Rect2(170.0, 125.0, 920.0, 470.0)
-const BOW_TIP_X := 1190.0
-
-const ORDER_POS := Vector2(370.0, 360.0)
-const ORDER_RADIUS := 36.0
-const MAST_POS := Vector2(730.0, 360.0)
-const MAST_RADIUS := 24.0
+const DECK_TOP_Y := 130.0
 
 const ELEPHANT_RADIUS := 20.0
 const ELEPHANT_SPEED := 215.0
@@ -43,7 +37,16 @@ var _to_spawn: Array[String] = []
 var _spawn_timer: float = 0.0
 var _wave_pause_timer: float = 0.0
 
-## Ship & Shipping Order
+## Grid Deck & Shipping Order
+var grid_cols: int = 24
+var grid_rows: int = 12
+var cell_size: float = 40.0
+var deck_rect: Rect2 = Rect2(160.0, DECK_TOP_Y, 960.0, 480.0)
+var cargo_cells: Array[Rect2] = []
+var wall_cells: Array[Rect2] = []
+var block_cells: Array[Dictionary] = []
+var spawner_positions: Array[Vector2] = []
+var order_center: Vector2 = Vector2(400.0, 370.0)
 var order_max_hp: int = 120
 var order_hp: int = 120
 var _ocean_scroll: float = 0.0
@@ -106,7 +109,7 @@ func _ready() -> void:
 
 	elephant_max_hp = Game.get_elephant_max_hp()
 	elephant_hp = elephant_max_hp
-	elephant_pos = Vector2(490.0, 360.0)
+	load_stage(Objectives.get_stage_path(objective_data))
 
 	var hud_script := load("res://scripts/ship_hud.gd")
 	if hud_script:
@@ -254,9 +257,7 @@ func _update_elephant(delta: float) -> void:
 		if alpha <= 0.0:
 			_dash_afterimages.remove_at(i)
 
-	elephant_pos = _clamp_to_deck(elephant_pos, ELEPHANT_RADIUS)
-	elephant_pos = _push_out_of_circle(elephant_pos, ELEPHANT_RADIUS, MAST_POS, MAST_RADIUS)
-	elephant_pos = _push_out_of_circle(elephant_pos, ELEPHANT_RADIUS, ORDER_POS, ORDER_RADIUS)
+	elephant_pos = _resolve_solid_collisions(elephant_pos, ELEPHANT_RADIUS)
 
 	# Water pressure regen & firing
 	var firing := _mouse_firing or Input.is_action_pressed("shoot") or touch_aim.length_squared() > 0.25
@@ -324,13 +325,16 @@ func _update_spawning(delta: float) -> void:
 func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Dictionary:
 	var pos := custom_pos
 	if pos.x < 0.0:
-		var edge := randi() % 3
-		if edge == 0:  # Top (port) railing
-			pos = Vector2(randf_range(DECK_RECT.position.x + 80.0, DECK_RECT.end.x - 40.0), DECK_RECT.position.y + 12.0)
-		elif edge == 1:  # Bottom (starboard) railing
-			pos = Vector2(randf_range(DECK_RECT.position.x + 80.0, DECK_RECT.end.x - 40.0), DECK_RECT.end.y - 12.0)
-		else:  # Right (bow) railing
-			pos = Vector2(DECK_RECT.end.x - 16.0, randf_range(DECK_RECT.position.y + 60.0, DECK_RECT.end.y - 60.0))
+		if not spawner_positions.is_empty():
+			pos = spawner_positions[randi() % spawner_positions.size()]
+		else:
+			var edge := randi() % 3
+			if edge == 0:
+				pos = Vector2(randf_range(deck_rect.position.x + 80.0, deck_rect.end.x - 40.0), deck_rect.position.y + 12.0)
+			elif edge == 1:
+				pos = Vector2(randf_range(deck_rect.position.x + 80.0, deck_rect.end.x - 40.0), deck_rect.end.y - 12.0)
+			else:
+				pos = Vector2(deck_rect.end.x - 16.0, randf_range(deck_rect.position.y + 60.0, deck_rect.end.y - 60.0))
 
 	var e := {
 		"id": _next_enemy_id,
@@ -411,9 +415,8 @@ func _update_water_bolts(delta: float) -> void:
 		b["life"] -= delta
 
 		var b_rad := float(b.get("radius", WATER_BOLT_RADIUS))
-		var remove: bool = float(b["life"]) <= 0.0 or not DECK_RECT.grow(24.0).has_point(b["pos"])
-		if not remove and b["pos"].distance_to(MAST_POS) < MAST_RADIUS + b_rad:
-			_add_splash(b["pos"], GameTheme.COLOR_WATER, 12.0)
+		var remove: bool = float(b["life"]) <= 0.0 or not deck_rect.grow(24.0).has_point(b["pos"])
+		if not remove and _hits_wall_or_block(b["pos"], b_rad, int(b["damage"]), GameTheme.COLOR_WATER):
 			remove = true
 
 		if not remove:
@@ -444,8 +447,18 @@ func _update_enemies(delta: float) -> void:
 	for idx in range(enemies.size() - 1, -1, -1):
 		var e := enemies[idx]
 		e["attack_cd"] = maxf(0.0, float(e["attack_cd"]) - delta)
-		var target_pos := ORDER_POS if bool(e["target_ship"]) else elephant_pos
-		var target_rad := ORDER_RADIUS if bool(e["target_ship"]) else ELEPHANT_RADIUS
+		var target_pos := elephant_pos
+		var melee_dist := 0.0
+		if bool(e["target_ship"]):
+			var c_rect := _nearest_cargo_rect(Vector2(e["pos"]))
+			var closest := Vector2(
+				clampf(Vector2(e["pos"]).x, c_rect.position.x, c_rect.end.x),
+				clampf(Vector2(e["pos"]).y, c_rect.position.y, c_rect.end.y)
+			)
+			target_pos = c_rect.get_center()
+			melee_dist = Vector2(e["pos"]).distance_to(closest)
+		else:
+			melee_dist = Vector2(e["pos"]).distance_to(elephant_pos) - ELEPHANT_RADIUS
 		var to_target: Vector2 = target_pos - Vector2(e["pos"])
 		var dist := to_target.length()
 		var dir := to_target.normalized() if dist > 0.01 else Vector2.RIGHT
@@ -473,8 +486,8 @@ func _update_enemies(delta: float) -> void:
 					"life": 2.4,
 				})
 		else:
-			var melee_range := target_rad + float(e["radius"]) + 6.0
-			if dist > melee_range:
+			var melee_range := float(e["radius"]) + 8.0
+			if melee_dist > melee_range:
 				move_dir = dir
 			elif float(e["attack_cd"]) <= 0.0:
 				e["attack_cd"] = float(e["attack_rate"])
@@ -487,9 +500,7 @@ func _update_enemies(delta: float) -> void:
 			continue
 		e["pos"] += (move_dir * float(e["speed"]) + e["knockback"]) * delta
 		e["knockback"] = e["knockback"].move_toward(Vector2.ZERO, 420.0 * delta)
-		e["pos"] = _clamp_to_deck(e["pos"], float(e["radius"]))
-		e["pos"] = _push_out_of_circle(e["pos"], float(e["radius"]), MAST_POS, MAST_RADIUS)
-		e["pos"] = _push_out_of_circle(e["pos"], float(e["radius"]), ORDER_POS, ORDER_RADIUS)
+		e["pos"] = _resolve_solid_collisions(e["pos"], float(e["radius"]))
 
 
 func _update_enemy_projectiles(delta: float) -> void:
@@ -498,16 +509,18 @@ func _update_enemy_projectiles(delta: float) -> void:
 		p["pos"] += p["vel"] * delta
 		p["life"] -= delta
 
-		var remove: bool = float(p["life"]) <= 0.0 or not DECK_RECT.grow(24.0).has_point(p["pos"])
-		if not remove and p["pos"].distance_to(MAST_POS) < MAST_RADIUS + 5.0:
-			_add_splash(p["pos"], p["color"], 10.0)
+		var remove: bool = float(p["life"]) <= 0.0 or not deck_rect.grow(24.0).has_point(p["pos"])
+		if not remove and _hits_wall_or_block(p["pos"], 5.5, int(p["damage"]), p["color"]):
 			remove = true
 
 		# Hit Shipping Order
-		if not remove and p["pos"].distance_to(ORDER_POS) < ORDER_RADIUS + 5.0:
-			_damage_order(int(p["damage"]))
-			_add_splash(p["pos"], GameTheme.COLOR_ORDER, 14.0)
-			remove = true
+		if not remove:
+			for c_rect in cargo_cells:
+				if _circle_hits_rect(p["pos"], 5.5, c_rect):
+					_damage_order(int(p["damage"]))
+					_add_splash(p["pos"], GameTheme.COLOR_ORDER, 14.0)
+					remove = true
+					break
 
 		# Hit Elephant (ignored while dashing / invulnerable!)
 		if not remove and p["pos"].distance_to(elephant_pos) < ELEPHANT_RADIUS + 5.0:
@@ -606,21 +619,148 @@ func _update_splashes(delta: float) -> void:
 			splashes.remove_at(i)
 
 
-func _clamp_to_deck(pos: Vector2, rad: float) -> Vector2:
-	return Vector2(
-		clampf(pos.x, DECK_RECT.position.x + rad, DECK_RECT.end.x - rad),
-		clampf(pos.y, DECK_RECT.position.y + rad, DECK_RECT.end.y - rad)
+func load_stage(path: String) -> void:
+	wall_cells.clear()
+	block_cells.clear()
+	cargo_cells.clear()
+	spawner_positions.clear()
+
+	var data: Dictionary = {}
+	if FileAccess.file_exists(path):
+		var raw := FileAccess.get_file_as_string(path)
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Dictionary:
+			data = parsed
+
+	grid_cols = maxi(8, int(data.get("width", 24)))
+	grid_rows = maxi(6, int(data.get("height", 12)))
+	cell_size = maxf(24.0, float(data.get("cellSize", 40.0)))
+	var total_w := float(grid_cols) * cell_size
+	var total_h := float(grid_rows) * cell_size
+	deck_rect = Rect2((WORLD_SIZE.x - total_w) * 0.5, DECK_TOP_Y, total_w, total_h)
+
+	var p_data: Variant = data.get("player", {"x": 8, "y": 6})
+	if p_data is Dictionary:
+		elephant_pos = grid_to_world(int(p_data.get("x", 8)), int(p_data.get("y", 6)))
+
+	var walls_arr: Variant = data.get("walls", [])
+	if walls_arr is Array:
+		for w in walls_arr:
+			if w is Dictionary:
+				wall_cells.append(_cell_rect(int(w.get("x", 0)), int(w.get("y", 0))))
+
+	var blocks_arr: Variant = data.get("blocks", [])
+	if blocks_arr is Array:
+		for b in blocks_arr:
+			if b is Dictionary:
+				var hp := int(b.get("hp", 30))
+				block_cells.append({
+					"rect": _cell_rect(int(b.get("x", 0)), int(b.get("y", 0))),
+					"hp": hp,
+					"max_hp": hp,
+				})
+
+	var cargo_arr: Variant = data.get("cargo", data.get("targets", []))
+	if cargo_arr is Array:
+		for c in cargo_arr:
+			if c is Dictionary:
+				cargo_cells.append(_cell_rect(int(c.get("x", 5)), int(c.get("y", 5))))
+	if cargo_cells.is_empty():
+		for cx in [5, 6]:
+			for cy in [5, 6]:
+				cargo_cells.append(_cell_rect(cx, cy))
+
+	var sum_pos := Vector2.ZERO
+	for r in cargo_cells:
+		sum_pos += r.get_center()
+	order_center = sum_pos / float(cargo_cells.size())
+
+	var sp_arr: Variant = data.get("spawners", data.get("portals", []))
+	if sp_arr is Array:
+		for sp in sp_arr:
+			if sp is Dictionary:
+				spawner_positions.append(grid_to_world(int(sp.get("x", 0)), int(sp.get("y", 0))))
+
+
+func grid_to_world(gx: int, gy: int) -> Vector2:
+	return deck_rect.position + Vector2(float(gx) + 0.5, float(gy) + 0.5) * cell_size
+
+
+func _cell_rect(gx: int, gy: int) -> Rect2:
+	var gx_c := clampi(gx, 0, grid_cols - 1)
+	var gy_c := clampi(gy, 0, grid_rows - 1)
+	return Rect2(deck_rect.position + Vector2(float(gx_c), float(gy_c)) * cell_size, Vector2(cell_size, cell_size))
+
+
+func _nearest_cargo_rect(pos: Vector2) -> Rect2:
+	if cargo_cells.is_empty():
+		return Rect2(order_center - Vector2(20, 20), Vector2(40, 40))
+	var best := cargo_cells[0]
+	var best_d := pos.distance_squared_to(best.get_center())
+	for i in range(1, cargo_cells.size()):
+		var d := pos.distance_squared_to(cargo_cells[i].get_center())
+		if d < best_d:
+			best_d = d
+			best = cargo_cells[i]
+	return best
+
+
+func _resolve_solid_collisions(pos: Vector2, rad: float) -> Vector2:
+	var out := Vector2(
+		clampf(pos.x, deck_rect.position.x + rad, deck_rect.end.x - rad),
+		clampf(pos.y, deck_rect.position.y + rad, deck_rect.end.y - rad)
 	)
+	for w in wall_cells:
+		out = _push_out_of_rect(out, rad, w)
+	for blk in block_cells:
+		out = _push_out_of_rect(out, rad, blk["rect"])
+	for c in cargo_cells:
+		out = _push_out_of_rect(out, rad, c)
+	return out
 
 
-func _push_out_of_circle(pos: Vector2, rad: float, center: Vector2, c_rad: float) -> Vector2:
-	var delta := pos - center
-	var min_d := rad + c_rad
-	var d := delta.length()
-	if d < min_d:
-		var n := delta / d if d > 0.001 else Vector2.RIGHT
-		return center + n * min_d
+func _push_out_of_rect(pos: Vector2, rad: float, rect: Rect2) -> Vector2:
+	var closest := Vector2(
+		clampf(pos.x, rect.position.x, rect.end.x),
+		clampf(pos.y, rect.position.y, rect.end.y)
+	)
+	var delta := pos - closest
+	var d_sq := delta.length_squared()
+	if d_sq == 0.0:
+		var center := rect.get_center()
+		var to_pos := pos - center
+		if absf(to_pos.x) > absf(to_pos.y):
+			var sx := -1.0 if to_pos.x < 0.0 else 1.0
+			return Vector2(rect.position.x - rad if sx < 0.0 else rect.end.x + rad, pos.y)
+		var sy := -1.0 if to_pos.y < 0.0 else 1.0
+		return Vector2(pos.x, rect.position.y - rad if sy < 0.0 else rect.end.y + rad)
+	if d_sq < rad * rad:
+		return closest + delta.normalized() * rad
 	return pos
+
+
+func _circle_hits_rect(pos: Vector2, rad: float, rect: Rect2) -> bool:
+	var closest := Vector2(
+		clampf(pos.x, rect.position.x, rect.end.x),
+		clampf(pos.y, rect.position.y, rect.end.y)
+	)
+	return pos.distance_squared_to(closest) <= rad * rad
+
+
+func _hits_wall_or_block(pos: Vector2, rad: float, dmg: int, splash_col: Color) -> bool:
+	for w in wall_cells:
+		if _circle_hits_rect(pos, rad, w):
+			_add_splash(pos, splash_col, 12.0)
+			return true
+	for i in range(block_cells.size() - 1, -1, -1):
+		var blk := block_cells[i]
+		if _circle_hits_rect(pos, rad, blk["rect"]):
+			blk["hp"] = int(blk["hp"]) - dmg
+			_add_splash(pos, Color(0.76, 0.52, 0.24), 14.0)
+			if int(blk["hp"]) <= 0:
+				block_cells.remove_at(i)
+			return true
+	return false
 
 
 func _draw() -> void:
@@ -632,39 +772,49 @@ func _draw() -> void:
 			var x := float(col) - _ocean_scroll + (row % 88) * 0.35
 			draw_line(Vector2(x, y), Vector2(x + 48.0, y), Color(0.14, 0.34, 0.50, 0.5), 2.0)
 
-	# 2. Ship Hull & Deck
+	# 2. Ship Hull, Deck & Subtle 24x12 Grid
+	var bow_tip_x := deck_rect.end.x + 110.0
 	var hull_poly := PackedVector2Array([
-		Vector2(DECK_RECT.position.x - 24, DECK_RECT.position.y - 12),
-		Vector2(DECK_RECT.end.x + 12, DECK_RECT.position.y - 12),
-		Vector2(BOW_TIP_X + 20, DECK_RECT.position.y + DECK_RECT.size.y * 0.5),
-		Vector2(DECK_RECT.end.x + 12, DECK_RECT.end.y + 12),
-		Vector2(DECK_RECT.position.x - 24, DECK_RECT.end.y + 12),
+		Vector2(deck_rect.position.x - 24, deck_rect.position.y - 12),
+		Vector2(deck_rect.end.x + 12, deck_rect.position.y - 12),
+		Vector2(bow_tip_x, deck_rect.position.y + deck_rect.size.y * 0.5),
+		Vector2(deck_rect.end.x + 12, deck_rect.end.y + 12),
+		Vector2(deck_rect.position.x - 24, deck_rect.end.y + 12),
 	])
 	draw_colored_polygon(hull_poly, Color(0.28, 0.17, 0.09))
-	draw_rect(DECK_RECT, Color(0.42, 0.27, 0.14))
+	draw_rect(deck_rect, Color(0.42, 0.27, 0.14))
 
-	# Deck planks
-	for py in range(int(DECK_RECT.position.y) + 28, int(DECK_RECT.end.y), 28):
-		draw_line(
-			Vector2(DECK_RECT.position.x, float(py)),
-			Vector2(DECK_RECT.end.x, float(py)),
-			Color(0.32, 0.20, 0.10, 0.7),
-			1.5
-		)
-	draw_rect(DECK_RECT, GameTheme.COLOR_BORDER, false, 4.0)
+	# Deck planks & subtle grid lines
+	for gx in range(1, grid_cols):
+		var lx := deck_rect.position.x + float(gx) * cell_size
+		draw_line(Vector2(lx, deck_rect.position.y), Vector2(lx, deck_rect.end.y), Color(0.30, 0.19, 0.09, 0.35), 1.0)
+	for gy in range(1, grid_rows):
+		var ly := deck_rect.position.y + float(gy) * cell_size
+		draw_line(Vector2(deck_rect.position.x, ly), Vector2(deck_rect.end.x, ly), Color(0.32, 0.20, 0.10, 0.55), 1.5)
+	draw_rect(deck_rect, GameTheme.COLOR_BORDER, false, 4.0)
 
-	# 3. Shipping Order (Cargo pile)
-	draw_circle(ORDER_POS, ORDER_RADIUS + 4.0, Color(0.12, 0.08, 0.04, 0.55))
-	draw_rect(Rect2(ORDER_POS - Vector2(26, 24), Vector2(24, 22)), Color(0.76, 0.52, 0.24))
-	draw_rect(Rect2(ORDER_POS - Vector2(26, 24), Vector2(24, 22)), GameTheme.COLOR_GOLD, false, 2.0)
-	draw_rect(Rect2(ORDER_POS + Vector2(2, -20), Vector2(24, 24)), Color(0.68, 0.45, 0.20))
-	draw_rect(Rect2(ORDER_POS + Vector2(2, -20), Vector2(24, 24)), GameTheme.COLOR_GOLD, false, 2.0)
-	draw_rect(Rect2(ORDER_POS + Vector2(-14, 2), Vector2(30, 22)), Color(0.82, 0.58, 0.26))
-	draw_rect(Rect2(ORDER_POS + Vector2(-14, 2), Vector2(30, 22)), GameTheme.COLOR_GOLD, false, 2.0)
+	# Boarding spawner markers
+	for sp in spawner_positions:
+		draw_circle(sp, 6.0, Color(0.92, 0.35, 0.25, 0.45))
 
-	# 4. Mast
-	draw_circle(MAST_POS, MAST_RADIUS, Color(0.24, 0.14, 0.08))
-	draw_arc(MAST_POS, MAST_RADIUS, 0.0, TAU, 24, GameTheme.COLOR_BORDER, 2.5)
+	# 3. Shipping Order (Cargo cells)
+	for c_rect in cargo_cells:
+		var inner := c_rect.grow(-4.0)
+		draw_rect(inner, Color(0.78, 0.54, 0.24))
+		draw_rect(inner, GameTheme.COLOR_GOLD, false, 2.0)
+		draw_line(inner.position, inner.end, Color(0.55, 0.36, 0.14), 2.0)
+
+	# 4. Solid Walls (Masts / Ship Fixtures) & Destructible Blocks
+	for w_rect in wall_cells:
+		var inner := w_rect.grow(-3.0)
+		draw_rect(inner, Color(0.22, 0.14, 0.08))
+		draw_rect(inner, GameTheme.COLOR_BORDER, false, 2.5)
+	for blk in block_cells:
+		var b_rect: Rect2 = blk["rect"]
+		var ratio := float(blk["hp"]) / maxf(1.0, float(blk["max_hp"]))
+		var inner := b_rect.grow(-5.0)
+		draw_rect(inner, Color(0.58 * ratio + 0.2, 0.38 * ratio + 0.1, 0.18))
+		draw_rect(inner, Color(0.35, 0.22, 0.10), false, 2.0)
 
 	# 5. Dash afterimages
 	for img in _dash_afterimages:

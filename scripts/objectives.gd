@@ -29,6 +29,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"name": "Pelican Straits",
+		"stage": "res://stages/stage_2.json",
 		"desc": "Ranged bombardiers lob shots at the shipping order.",
 		"waves": 3,
 		"base_enemies": 6,
@@ -65,6 +66,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"name": "Gale Force",
+		"stage": "res://stages/stage_2.json",
 		"desc": "Heavy ranged pressure on both you and the cargo.",
 		"waves": 4,
 		"base_enemies": 8,
@@ -77,6 +79,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"name": "Corsair Channel",
+		"stage": "res://stages/stage_3.json",
 		"desc": "Relentless melee brawlers and fast boarding waves.",
 		"waves": 5,
 		"base_enemies": 8,
@@ -113,6 +116,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"name": "Royal Charter",
+		"stage": "res://stages/stage_3.json",
 		"desc": "The ultimate gauntlet. Protect the grand shipment at all costs.",
 		"waves": 6,
 		"base_enemies": 12,
@@ -128,6 +132,10 @@ const LIST: Array[Dictionary] = [
 
 static func get_objective(index: int) -> Dictionary:
 	return LIST[clampi(index, 0, LIST.size() - 1)]
+
+
+static func get_stage_path(obj: Dictionary) -> String:
+	return String(obj.get("stage", "res://stages/stage_1.json"))
 
 
 static func wave_enemy_count(obj: Dictionary, wave_index: int) -> int:
