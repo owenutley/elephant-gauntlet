@@ -330,9 +330,13 @@ func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Diction
 		else:
 			pos = Vector2(deck_rect.end.x - 16.0, randf_range(deck_rect.position.y + 40.0, deck_rect.end.y - 40.0))
 
+	var is_elite := kind.begins_with("elite_")
+	var base_kind := kind.substr(6) if is_elite else kind
+
 	var e := {
 		"id": _next_enemy_id,
 		"kind": kind,
+		"elite": is_elite,
 		"pos": pos,
 		"vel": Vector2.ZERO,
 		"knockback": Vector2.ZERO,
@@ -350,7 +354,7 @@ func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Diction
 		"color": Color(0.85, 0.50, 0.22),
 	}
 
-	match kind:
+	match base_kind:
 		"rusher":
 			e["hp"] = 28
 			e["max_hp"] = 28
@@ -396,6 +400,11 @@ func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Diction
 			e["coins"] = 5
 			e["xp"] = 15
 			e["color"] = Color(0.72, 0.40, 0.90)
+
+	if is_elite:
+		e["hp"] = int(e["hp"]) * 2
+		e["max_hp"] = int(e["hp"])
+		e["damage"] = int(e["damage"]) * 2
 
 	_next_enemy_id += 1
 	enemies.append(e)
@@ -914,6 +923,8 @@ func _draw() -> void:
 		var er: float = e["radius"]
 		draw_circle(ep, er, e["color"])
 		draw_arc(ep, er, 0.0, TAU, 20, Color(0.1, 0.1, 0.12, 0.7), 2.0)
+		if bool(e.get("elite", false)):
+			draw_arc(ep, er + 3.0, 0.0, TAU, 24, Color.BLACK, 3.0)
 		# Small role indicator: ring if ranged, dot if targets ship
 		if bool(e["ranged"]):
 			draw_arc(ep, er * 0.55, 0.0, TAU, 14, Color.WHITE, 1.5)

@@ -76,6 +76,10 @@ func _run() -> void:
 	ship.spawn_enemy("skirmisher", Vector2(640, 360))
 	_assert(ship.enemies.size() == 4, "Should spawn all 4 animal archetypes")
 
+	var e_rush: Dictionary = ship.spawn_enemy("elite_rusher", Vector2(680, 360))
+	_assert(bool(e_rush["elite"]) and int(e_rush["hp"]) == 56 and int(e_rush["damage"]) == 20 and is_equal_approx(float(e_rush["speed"]), 115.0), "Elite Rusher should have 2x HP/damage and same speed")
+	ship.enemies.remove_at(4)
+
 	# Kill one enemy and verify XP + coins are recorded immediately
 	ship._kill_enemy(0)
 	_assert(game_node.elephant_xp > 0 or game_node.elephant_level > 0, "Killing enemy should grant permanent XP")

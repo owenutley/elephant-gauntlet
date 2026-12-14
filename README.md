@@ -117,7 +117,13 @@ Enemies come in a **2 × 2 mix** (Melee vs. Ranged, targeting the Shipping Order
 | **Bombardier** | Ranged → **Order** | 32 | 80 | `10` every `2.0s` | 5 Coins, 15 XP | Stops `230–320 px` from cargo, strafes, and lobs shots. |
 | **Skirmisher** | Ranged → **Elephant** | 34 | 105 | `12` every `1.75s` | 5 Coins, 15 XP | Keeps `210–290 px` from you, strafes, and shoots. |
 
-*Enemy projectiles move at `270` px/s and are blocked by the mast. All enemies board from the top, bottom, or right railings.*
+*Enemy projectiles move at `270` px/s and are blocked by the mast and walls. All enemies board from the right side of the ship.*
+
+### Higher-Power (Elite) Variants *(Black Ring)*
+Each of the 4 enemies also has a stronger **Elite** version marked by a **black ring** around it:
+- **Stats:** **2× HP** and **2× Damage**; all other stats (speed, attack rate, radius, coins, XP) stay the same.
+- **IDs:** `elite_rusher` (56 HP, 20 dmg), `elite_brawler` (90 HP, 28 dmg), `elite_bombardier` (64 HP, 20 dmg), `elite_skirmisher` (68 HP, 24 dmg).
+- **Where they appear:** Shipping Valuables Levels 6–10, Search for Power Trials 2–3, and Endless Practice Wave 4+.
 
 ---
 

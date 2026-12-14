@@ -75,7 +75,7 @@ const LIST: Array[Dictionary] = [
 		"order_hp": 140,
 		"reward_coins": 200,
 		"reward_xp": 135,
-		"weights": {"rusher": 25, "brawler": 20, "bombardier": 30, "skirmisher": 25},
+		"weights": {"rusher": 20, "brawler": 20, "bombardier": 25, "skirmisher": 20, "elite_rusher": 10, "elite_brawler": 5},
 	},
 	{
 		"name": "Corsair Channel",
@@ -88,7 +88,7 @@ const LIST: Array[Dictionary] = [
 		"order_hp": 150,
 		"reward_coins": 250,
 		"reward_xp": 165,
-		"weights": {"rusher": 30, "brawler": 35, "bombardier": 15, "skirmisher": 20},
+		"weights": {"rusher": 22, "brawler": 25, "bombardier": 15, "skirmisher": 18, "elite_rusher": 10, "elite_brawler": 10},
 	},
 	{
 		"name": "Sunken Atoll",
@@ -100,7 +100,7 @@ const LIST: Array[Dictionary] = [
 		"order_hp": 150,
 		"reward_coins": 310,
 		"reward_xp": 200,
-		"weights": {"rusher": 25, "brawler": 25, "bombardier": 25, "skirmisher": 25},
+		"weights": {"rusher": 18, "brawler": 18, "bombardier": 18, "skirmisher": 18, "elite_rusher": 7, "elite_brawler": 7, "elite_bombardier": 7, "elite_skirmisher": 7},
 	},
 	{
 		"name": "Tempest Run",
@@ -112,7 +112,7 @@ const LIST: Array[Dictionary] = [
 		"order_hp": 160,
 		"reward_coins": 380,
 		"reward_xp": 240,
-		"weights": {"rusher": 30, "brawler": 20, "bombardier": 30, "skirmisher": 20},
+		"weights": {"rusher": 20, "brawler": 15, "bombardier": 20, "skirmisher": 15, "elite_rusher": 10, "elite_brawler": 5, "elite_bombardier": 10, "elite_skirmisher": 5},
 	},
 	{
 		"name": "Royal Charter",
@@ -125,7 +125,7 @@ const LIST: Array[Dictionary] = [
 		"order_hp": 180,
 		"reward_coins": 500,
 		"reward_xp": 320,
-		"weights": {"rusher": 25, "brawler": 25, "bombardier": 25, "skirmisher": 25},
+		"weights": {"rusher": 15, "brawler": 15, "bombardier": 15, "skirmisher": 15, "elite_rusher": 10, "elite_brawler": 10, "elite_bombardier": 10, "elite_skirmisher": 10},
 	},
 ]
 
@@ -167,7 +167,7 @@ const POWER_TRIALS: Array[Dictionary] = [
 		"reward_coins": 55,
 		"reward_xp": 260,
 		"xp_mult": 2.0,
-		"weights": {"rusher": 20, "brawler": 35, "bombardier": 15, "skirmisher": 30},
+		"weights": {"rusher": 15, "brawler": 25, "bombardier": 15, "skirmisher": 25, "elite_brawler": 10, "elite_skirmisher": 10},
 	},
 	{
 		"name": "Abyssal Mastery",
@@ -180,7 +180,7 @@ const POWER_TRIALS: Array[Dictionary] = [
 		"reward_coins": 90,
 		"reward_xp": 420,
 		"xp_mult": 2.5,
-		"weights": {"rusher": 25, "brawler": 25, "bombardier": 25, "skirmisher": 25},
+		"weights": {"rusher": 15, "brawler": 15, "bombardier": 15, "skirmisher": 15, "elite_rusher": 10, "elite_brawler": 10, "elite_bombardier": 10, "elite_skirmisher": 10},
 	},
 ]
 
@@ -196,8 +196,15 @@ static func get_endless_wave(wave_index: int) -> Dictionary:
 	var b_w := 30 + mini(20, wave_index * 2)
 	var bm_w := 0 if wave_index < 1 else mini(25, 10 + wave_index * 3)
 	var sk_w := 0 if wave_index < 2 else mini(25, 8 + wave_index * 3)
+	var er_w := 0 if wave_index < 3 else mini(15, (wave_index - 2) * 4)
+	var eb_w := 0 if wave_index < 3 else mini(15, (wave_index - 2) * 4)
+	var ebm_w := 0 if wave_index < 4 else mini(15, (wave_index - 3) * 4)
+	var esk_w := 0 if wave_index < 5 else mini(15, (wave_index - 4) * 4)
 	return {
 		"count": count,
 		"spawn_interval": interval,
-		"weights": {"rusher": r_w, "brawler": b_w, "bombardier": bm_w, "skirmisher": sk_w},
+		"weights": {
+			"rusher": r_w, "brawler": b_w, "bombardier": bm_w, "skirmisher": sk_w,
+			"elite_rusher": er_w, "elite_brawler": eb_w, "elite_bombardier": ebm_w, "elite_skirmisher": esk_w,
+		},
 	}
