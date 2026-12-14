@@ -44,6 +44,8 @@ func _run() -> void:
 	_assert(ship != null and ship.name == "ShipGame", "ShipGame scene did not load")
 	_assert(ship.grid_cols == 24 and ship.grid_rows == 12, "Expected 24x12 grid stage")
 	_assert(ship.cargo_cells.size() == 4 and ship.spawner_positions.size() > 0, "Stage JSON should load cargo and spawners")
+	var nav_pt: Vector2 = ship._next_path_target(ship.grid_to_world(16, 5), ship.grid_to_world(5, 5), 15.0, true)
+	_assert(absf(nav_pt.y - ship.grid_to_world(16, 5).y) > 1.0, "Enemy pathfinding should steer around wall obstacles")
 
 	# 4. Test Water Attack
 	ship.elephant_aim = Vector2.RIGHT

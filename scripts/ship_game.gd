@@ -328,13 +328,7 @@ func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Diction
 		if not spawner_positions.is_empty():
 			pos = spawner_positions[randi() % spawner_positions.size()]
 		else:
-			var edge := randi() % 3
-			if edge == 0:
-				pos = Vector2(randf_range(deck_rect.position.x + 80.0, deck_rect.end.x - 40.0), deck_rect.position.y + 12.0)
-			elif edge == 1:
-				pos = Vector2(randf_range(deck_rect.position.x + 80.0, deck_rect.end.x - 40.0), deck_rect.end.y - 12.0)
-			else:
-				pos = Vector2(deck_rect.end.x - 16.0, randf_range(deck_rect.position.y + 60.0, deck_rect.end.y - 60.0))
+			pos = Vector2(deck_rect.end.x - 16.0, randf_range(deck_rect.position.y + 40.0, deck_rect.end.y - 40.0))
 
 	var e := {
 		"id": _next_enemy_id,
@@ -462,13 +456,16 @@ func _update_enemies(delta: float) -> void:
 		var to_target: Vector2 = target_pos - Vector2(e["pos"])
 		var dist := to_target.length()
 		var dir := to_target.normalized() if dist > 0.01 else Vector2.RIGHT
+		var nav_target := _next_path_target(Vector2(e["pos"]), target_pos, float(e["radius"]), bool(e["target_ship"]))
+		var nav_delta: Vector2 = nav_target - Vector2(e["pos"])
+		var nav_dir := nav_delta.normalized() if nav_delta.length() > 0.01 else dir
 
 		var move_dir := Vector2.ZERO
 		if bool(e["ranged"]):
 			var desired_min := 210.0 if not bool(e["target_ship"]) else 230.0
 			var desired_max := 290.0 if not bool(e["target_ship"]) else 320.0
 			if dist > desired_max:
-				move_dir = dir
+				move_dir = nav_dir
 			elif dist < desired_min:
 				move_dir = -dir
 			else:
@@ -488,7 +485,7 @@ func _update_enemies(delta: float) -> void:
 		else:
 			var melee_range := float(e["radius"]) + 8.0
 			if melee_dist > melee_range:
-				move_dir = dir
+				move_dir = nav_dir
 			elif float(e["attack_cd"]) <= 0.0:
 				e["attack_cd"] = float(e["attack_rate"])
 				if bool(e["target_ship"]):
@@ -684,6 +681,97 @@ func load_stage(path: String) -> void:
 
 func grid_to_world(gx: int, gy: int) -> Vector2:
 	return deck_rect.position + Vector2(float(gx) + 0.5, float(gy) + 0.5) * cell_size
+
+
+func _world_to_grid(pos: Vector2) -> Vector2i:
+	var local := pos - deck_rect.position
+	return Vector2i(
+		clampi(int(floor(local.x / cell_size)), 0, grid_cols - 1),
+		clampi(int(floor(local.y / cell_size)), 0, grid_rows - 1)
+	)
+
+
+func _is_cell_blocked(gx: int, gy: int) -> bool:
+	if gx < 0 or gx >= grid_cols or gy < 0 or gy >= grid_rows:
+		return true
+	var center := grid_to_world(gx, gy)
+	for w in wall_cells:
+		if w.has_point(center):
+			return true
+	for blk in block_cells:
+		if Rect2(blk["rect"]).has_point(center):
+			return true
+	for c in cargo_cells:
+		if c.has_point(center):
+			return true
+	return false
+
+
+func _has_clear_path(from_pos: Vector2, to_pos: Vector2, rad: float, target_is_cargo: bool) -> bool:
+	var dist := from_pos.distance_to(to_pos)
+	var steps := maxi(2, int(ceil(dist / (cell_size * 0.4))))
+	var check_rad := maxf(4.0, rad * 0.75)
+	for i in range(1, steps):
+		var pt := from_pos.lerp(to_pos, float(i) / float(steps))
+		for w in wall_cells:
+			if _circle_hits_rect(pt, check_rad, w):
+				return false
+		for blk in block_cells:
+			if _circle_hits_rect(pt, check_rad, blk["rect"]):
+				return false
+		if not target_is_cargo:
+			for c in cargo_cells:
+				if _circle_hits_rect(pt, check_rad, c):
+					return false
+	return true
+
+
+func _next_path_target(from_pos: Vector2, to_pos: Vector2, rad: float, target_is_cargo: bool) -> Vector2:
+	if _has_clear_path(from_pos, to_pos, rad, target_is_cargo):
+		return to_pos
+
+	var start := _world_to_grid(from_pos)
+	var goal := _world_to_grid(to_pos)
+	if start == goal:
+		return to_pos
+
+	var queue: Array[Vector2i] = [start]
+	var parent: Dictionary = {start: start}
+	var head := 0
+	var found := false
+	var dirs: Array[Vector2i] = [
+		Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+		Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1),
+	]
+
+	while head < queue.size():
+		var cur := queue[head]
+		head += 1
+		if cur == goal:
+			found = true
+			break
+		for d in dirs:
+			var nxt := cur + d
+			if parent.has(nxt):
+				continue
+			if nxt.x < 0 or nxt.x >= grid_cols or nxt.y < 0 or nxt.y >= grid_rows:
+				continue
+			if nxt != goal and _is_cell_blocked(nxt.x, nxt.y):
+				continue
+			# Prevent corner clipping on diagonal steps
+			if d.x != 0 and d.y != 0:
+				if _is_cell_blocked(cur.x + d.x, cur.y) or _is_cell_blocked(cur.x, cur.y + d.y):
+					continue
+			parent[nxt] = cur
+			queue.append(nxt)
+
+	if not found:
+		return to_pos
+
+	var step := goal
+	while parent[step] != start:
+		step = parent[step]
+	return grid_to_world(step.x, step.y)
 
 
 func _cell_rect(gx: int, gy: int) -> Rect2:
