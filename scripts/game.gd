@@ -13,7 +13,7 @@ const SAVE_PATH := "user://elephant_gauntlet.cfg"
 const Objectives := preload("res://scripts/objectives.gd")
 
 ## Persistent progression (XP is kept even on defeat).
-var elephant_level: int = 1
+var elephant_level: int = 0
 var elephant_xp: int = 0
 var currency: int = 0
 var unlocked_objective: int = 0  # 0-based index (0..9)
@@ -77,8 +77,8 @@ func use_touch_controls() -> bool:
 
 
 func xp_for_next_level(level: int = -1) -> int:
-	var lv := elephant_level if level < 0 else level
-	return 100 + (lv - 1) * 60
+	var lv := maxi(0, elephant_level if level < 0 else level)
+	return int(100.0 * pow(1.2, lv))
 
 
 func _gear_stat_sum(key: String) -> float:
@@ -91,7 +91,7 @@ func _gear_stat_sum(key: String) -> float:
 
 
 func get_elephant_max_hp() -> int:
-	return 100 + (elephant_level - 1) * 15 + int(_gear_stat_sum("hp"))
+	return int(100.0 * pow(1.1, elephant_level)) + int(_gear_stat_sum("hp"))
 
 
 func get_elephant_speed() -> float:
@@ -99,7 +99,7 @@ func get_elephant_speed() -> float:
 
 
 func get_water_damage() -> int:
-	var base := 14 + (elephant_level - 1) * 3 + int(_gear_stat_sum("damage"))
+	var base := int(10.0 * pow(1.1, elephant_level)) + int(_gear_stat_sum("damage"))
 	var atk: Dictionary = get_primary_attack()
 	return maxi(1, roundi(float(base) * float(atk["damage_mult"])))
 
@@ -109,10 +109,10 @@ func get_water_regen() -> float:
 
 
 func get_dash_cooldown() -> float:
-	var base := maxf(0.55, 1.25 - (elephant_level - 1) * 0.05)
+	var base := maxf(0.25, 1.25 - float(int(elephant_level / 5)))
 	var dash_mult: float = float(get_dash_ability()["cd_mult"])
 	var gear_mult: float = maxf(0.5, 1.0 + _gear_stat_sum("cd_mult"))
-	return maxf(0.35, base * dash_mult * gear_mult)
+	return maxf(0.25, base * dash_mult * gear_mult)
 
 
 func get_primary_attack() -> Dictionary:
@@ -292,7 +292,7 @@ func update_settings(new_master: float, new_sfx: float, new_fullscreen: bool, ne
 
 
 func reset_save_data() -> void:
-	elephant_level = 1
+	elephant_level = 0
 	elephant_xp = 0
 	currency = 0
 	unlocked_objective = 0
@@ -345,7 +345,7 @@ func _load() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return
-	elephant_level = maxi(1, int(cfg.get_value("progression", "elephant_level", 1)))
+	elephant_level = maxi(0, int(cfg.get_value("progression", "elephant_level", 0)))
 	elephant_xp = maxi(0, int(cfg.get_value("progression", "elephant_xp", 0)))
 	currency = maxi(0, int(cfg.get_value("progression", "currency", 0)))
 	unlocked_objective = clampi(int(cfg.get_value("progression", "unlocked_objective", 0)), 0, Objectives.LIST.size() - 1)

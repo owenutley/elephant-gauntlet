@@ -74,7 +74,7 @@ func _run() -> void:
 
 	# Kill one enemy and verify XP + coins are recorded immediately
 	ship._kill_enemy(0)
-	_assert(game_node.elephant_xp > 0 or game_node.elephant_level > 1, "Killing enemy should grant permanent XP")
+	_assert(game_node.elephant_xp > 0 or game_node.elephant_level > 0, "Killing enemy should grant permanent XP")
 	_assert(game_node.currency > 0, "Killing enemy should grant coins")
 	var xp_after_kill: int = game_node.elephant_xp
 	var coins_after_kill: int = game_node.currency
