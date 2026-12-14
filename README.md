@@ -31,19 +31,21 @@ A human-friendly reference for everything in **Elephant Gauntlet**: waves, enemi
 Experience (XP) is **permanent**—you keep every point of XP and every Coin even if you lose a round.
 
 ### Level-Up Rules (Base Elephant, No Gear)
-- **XP needed per level:** `100` for Level 1 → 2, then `+60` more each level (`160`, `220`, `280`, ...).
-- **Max HP:** Starts at `100`, gains `+15` per level.
-- **Base Water Damage:** Starts at `14`, gains `+3` per level.
-- **Dash Cooldown:** Starts at `1.25s`, gets `0.05s` faster per level (down to a `0.55s` base minimum).
+- **Starting Level:** `Lv. 0`
+- **XP needed per level:** `100 × 1.2^lvl` (truncated) — starts at `100` for Lv. 0 → 1.
+- **Max HP:** `100 × 1.1^lvl` (truncated) — starts at `100`.
+- **Base Water Damage:** `10 × 1.1^lvl` (truncated) — starts at `10`.
+- **Dash Cooldown:** Starts at `1.25s`, gets `0.05s` faster every **5 levels** (`1.25 - 0.05 × (lvl // 5)`), down to a `0.55s` base minimum.
 - **Move Speed:** `215` px/s (only changed by gear).
 - **Water Capacity & Regen:** `100` max water, refills at `26/sec` when not firing.
 
 | Elephant Level | XP Needed for Next | Base Max HP | Base Water Damage | Base Dash Cooldown |
 | :---: | :---: | :---: | :---: | :---: |
 | **Lv. 0** | 100 XP | 100 | 10 | 1.25s |
-| **Lv. 1** | 100(1.2) XP | 100(1.1) | 10(1.1) | 1.25s |
-| **Lv. 2** | 100(1.2^(lvl))Truncated XP | 100(1.1^(lvl))Truncated | 10(1.1^(lvl))Truncated | 1.25s |
-| **Lv. 5** | 100(1.2^(lvl))Truncated XP | 100(1.1^(lvl))Truncated | 41(1.1^(lvl))Truncated | 1.25s - (lvl//5) |
+| **Lv. 1** | 120 XP | 110 | 11 | 1.25s |
+| **Lv. 2** | 144 XP | 121 | 12 | 1.25s |
+| **Lv. 5** | 248 XP | 161 | 16 | 1.20s |
+| **Lv. 10** | 619 XP | 259 | 25 | 1.15s |
 
 ---
 

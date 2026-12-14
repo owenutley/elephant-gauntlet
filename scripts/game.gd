@@ -109,10 +109,10 @@ func get_water_regen() -> float:
 
 
 func get_dash_cooldown() -> float:
-	var base := maxf(0.25, 1.25 - float(int(elephant_level / 5)))
+	var base := maxf(0.55, 1.25 - 0.05 * float(int(elephant_level / 5)))
 	var dash_mult: float = float(get_dash_ability()["cd_mult"])
 	var gear_mult: float = maxf(0.5, 1.0 + _gear_stat_sum("cd_mult"))
-	return maxf(0.25, base * dash_mult * gear_mult)
+	return maxf(0.35, base * dash_mult * gear_mult)
 
 
 func get_primary_attack() -> Dictionary:
