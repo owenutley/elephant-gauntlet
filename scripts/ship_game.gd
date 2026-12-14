@@ -356,49 +356,49 @@ func spawn_enemy(kind: String, custom_pos: Vector2 = Vector2(-1, -1)) -> Diction
 
 	match base_kind:
 		"rusher":
-			e["hp"] = 28
-			e["max_hp"] = 28
-			e["speed"] = 115.0
+			e["hp"] = 50
+			e["max_hp"] = 50
+			e["speed"] = 100.0
 			e["target_ship"] = true
 			e["ranged"] = false
-			e["attack_rate"] = 1.0
-			e["damage"] = 10
-			e["coins"] = 3
-			e["xp"] = 10
+			e["attack_rate"] = 2.0
+			e["damage"] = 15
+			e["coins"] = 2
+			e["xp"] = 5
 			e["color"] = Color(0.88, 0.54, 0.20)
 		"brawler":
-			e["hp"] = 45
-			e["max_hp"] = 45
-			e["speed"] = 95.0
+			e["hp"] = 40
+			e["max_hp"] = 40
+			e["speed"] = 120.0
 			e["radius"] = 17.0
 			e["target_ship"] = false
 			e["ranged"] = false
-			e["attack_rate"] = 1.1
-			e["damage"] = 14
-			e["coins"] = 4
-			e["xp"] = 12
+			e["attack_rate"] = 1.0
+			e["damage"] = 10
+			e["coins"] = 2
+			e["xp"] = 5
 			e["color"] = Color(0.86, 0.28, 0.30)
 		"bombardier":
-			e["hp"] = 32
-			e["max_hp"] = 32
-			e["speed"] = 80.0
+			e["hp"] = 30
+			e["max_hp"] = 30
+			e["speed"] = 65.0
 			e["target_ship"] = true
 			e["ranged"] = true
 			e["attack_rate"] = 2.0
 			e["damage"] = 10
-			e["coins"] = 5
-			e["xp"] = 15
+			e["coins"] = 2
+			e["xp"] = 5
 			e["color"] = Color(0.24, 0.78, 0.68)
 		"skirmisher":
-			e["hp"] = 34
-			e["max_hp"] = 34
-			e["speed"] = 105.0
+			e["hp"] = 25
+			e["max_hp"] = 25
+			e["speed"] = 80.0
 			e["target_ship"] = false
 			e["ranged"] = true
-			e["attack_rate"] = 1.75
-			e["damage"] = 12
-			e["coins"] = 5
-			e["xp"] = 15
+			e["attack_rate"] = 1.5
+			e["damage"] = 8
+			e["coins"] = 2
+			e["xp"] = 5
 			e["color"] = Color(0.72, 0.40, 0.90)
 
 	if is_elite:

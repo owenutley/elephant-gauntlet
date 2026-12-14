@@ -112,17 +112,17 @@ Enemies come in a **2 × 2 mix** (Melee vs. Ranged, targeting the Shipping Order
 
 | Enemy | Style & Target | HP | Speed | Damage & Rate | Reward | Behavior |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Deck Rusher** | Melee → **Order** | 28 | 115 | `10` every `1.0s` | 3 Coins, 10 XP | Runs straight to the cargo crates and hits them. |
-| **Brawler** | Melee → **Elephant** | 45 | 95 | `14` every `1.1s` | 4 Coins, 12 XP | Chases you directly and swings up close. |
-| **Bombardier** | Ranged → **Order** | 32 | 80 | `10` every `2.0s` | 5 Coins, 15 XP | Stops `230–320 px` from cargo, strafes, and lobs shots. |
-| **Skirmisher** | Ranged → **Elephant** | 34 | 105 | `12` every `1.75s` | 5 Coins, 15 XP | Keeps `210–290 px` from you, strafes, and shoots. |
+| **Deck Rusher** | Melee → **Order** | 50 | 100 | `15` every `2s` | 2 Coins, 5 XP | Runs straight to the cargo crates and hits them. |
+| **Brawler** | Melee → **Elephant** | 40 | 120 | `10` every `1s` | 2 Coins, 5 XP | Chases you directly and swings up close. |
+| **Bombardier** | Ranged → **Order** | 30 | 65 | `10` every `2s` | 2 Coins, 5 XP | Stops `230–320 px` from cargo, strafes, and lobs shots. |
+| **Skirmisher** | Ranged → **Elephant** | 25 | 80 | `8` every `1.5s` | 2 Coins, 5 XP | Keeps `210–290 px` from you, strafes, and shoots. |
 
 *Enemy projectiles move at `270` px/s and are blocked by the mast and walls. All enemies board from the right side of the ship.*
 
 ### Higher-Power (Elite) Variants *(Black Ring)*
 Each of the 4 enemies also has a stronger **Elite** version marked by a **black ring** around it:
 - **Stats:** **2× HP** and **2× Damage**; all other stats (speed, attack rate, radius, coins, XP) stay the same.
-- **IDs:** `elite_rusher` (56 HP, 20 dmg), `elite_brawler` (90 HP, 28 dmg), `elite_bombardier` (64 HP, 20 dmg), `elite_skirmisher` (68 HP, 24 dmg).
+- **IDs:** `elite_rusher` (100 HP, 30 dmg), `elite_brawler` (80 HP, 20 dmg), `elite_bombardier` (60 HP, 20 dmg), `elite_skirmisher` (50 HP, 16 dmg).
 - **Where they appear:** Shipping Valuables Levels 6–10, Search for Power Trials 2–3, and Endless Practice Wave 4+.
 
 ---
